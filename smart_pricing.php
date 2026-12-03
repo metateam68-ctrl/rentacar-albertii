@@ -1,0 +1,55 @@
+<?php
+declare(strict_types=1);
+session_start();
+if(empty($_SESSION['admin_id'])){http_response_code(403);exit('Vetëm administratori mund të përdorë këtë modul.');}
+require __DIR__.'/config.local.php';
+$pdo=new PDO('mysql:host='.DB_HOST.';dbname='.DB_NAME.';charset=utf8mb4',DB_USER,DB_PASS,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
+function h($v):string{return htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');}
+function hasTable(PDO $pdo,string $table):bool{$q=$pdo->prepare('SHOW TABLES LIKE ?');$q->execute([$table]);return(bool)$q->fetchColumn();}
+$vehicles=$pdo->query('SELECT id,name,plate_number,daily_price,available FROM vehicles ORDER BY name')->fetchAll();
+$today=date('Y-m-d');$start=(string)($_GET['start']??$today);$end=(string)($_GET['end']??date('Y-m-d',strtotime('+7 days')));$vehicleId=(int)($_GET['vehicle_id']??0);$extra=(float)($_GET['adjustment']??0);$result=null;$error='';
+if($_SERVER['REQUEST_METHOD']==='GET'&&isset($_GET['calculate'])){
+ try{
+  if(!preg_match('/^\d{4}-\d{2}-\d{2}$/',$start)||!preg_match('/^\d{4}-\d{2}-\d{2}$/',$end)||$end<=$start)throw new RuntimeException('Zgjedh data të vlefshme. Kthimi duhet të jetë pas marrjes.');
+  if($extra < -30 || $extra > 50)throw new RuntimeException('Ndryshimi manual duhet të jetë nga -30% deri +50%.');
+  $q=$pdo->prepare('SELECT id,name,plate_number,daily_price,available FROM vehicles WHERE id=?');$q->execute([$vehicleId]);$vehicle=$q->fetch();if(!$vehicle)throw new RuntimeException('Zgjedh një veturë.');
+  $days=max(1,(int)((strtotime($end)-strtotime($start))/86400));$fleetCount=max(1,count($vehicles));
+  $activeStatuses="'pending','confirmed','ready','active','return_inspection'";
+  $q=$pdo->prepare("SELECT COUNT(*) FROM bookings WHERE vehicle_id=? AND status IN ($activeStatuses) AND start_date < ? AND end_date > ?");
+  $q->execute([$vehicleId,$end,$start]);$carConflicts=(int)$q->fetchColumn();
+  $q=$pdo->prepare("SELECT COALESCE(SUM(GREATEST(0,DATEDIFF(LEAST(end_date,?),GREATEST(start_date,?)))),0) FROM bookings WHERE status IN ($activeStatuses) AND start_date < ? AND end_date > ?");
+  $q->execute([$end,$start,$end,$start]);$bookedVehicleDays=(int)$q->fetchColumn();
+  $fleetCapacity=$fleetCount*$days;$occupancy=min(100,($fleetCapacity>0?$bookedVehicleDays/$fleetCapacity:0)*100);
+  $base=(float)$vehicle['daily_price'];if($base<=0)throw new RuntimeException('Kjo veturë nuk ka çmim bazë të regjistruar.');
+  $factor=0.0;$demand='E ulët';
+  if($occupancy>=80){$factor=18;$demand='Shumë e lartë';}
+  elseif($occupancy>=65){$factor=12;$demand='E lartë';}
+  elseif($occupancy>=45){$factor=7;$demand='Mesatare – e lartë';}
+  elseif($occupancy>=25){$factor=3;$demand='Mesatare';}
+  elseif($occupancy<12){$factor=-5;$demand='E ulët';}
+  $historicalAvg=null;$historyCount=0;
+  if(hasTable($pdo,'booking_details')){
+   $cols=$pdo->query('SHOW COLUMNS FROM booking_details')->fetchAll(PDO::FETCH_COLUMN);
+   if(in_array('agreed_daily_price',$cols,true)){
+    $q=$pdo->prepare("SELECT AVG(bd.agreed_daily_price) avg_price,COUNT(*) n FROM booking_details bd JOIN bookings b ON b.id=bd.booking_id WHERE bd.agreed_daily_price>0 AND b.vehicle_id=? AND b.status NOT IN ('cancelled','rejected') AND b.start_date>=DATE_SUB(CURDATE(),INTERVAL 365 DAY)");
+    $q->execute([$vehicleId]);$hist=$q->fetch();$historicalAvg=$hist['avg_price']!==null?(float)$hist['avg_price']:null;$historyCount=(int)$hist['n'];
+   }
+  }
+  $marketBase=$historicalAvg!==null?($base*0.65+$historicalAvg*0.35):$base;
+  $suggested=max(1,round($marketBase*(1+($factor+$extra)/100),2));
+  $low=max(1,round($suggested*0.92,2));$high=round($suggested*1.10,2);
+  $result=['vehicle'=>$vehicle,'days'=>$days,'occupancy'=>$occupancy,'booked_days'=>$bookedVehicleDays,'capacity'=>$fleetCapacity,'conflicts'=>$carConflicts,'base'=>$base,'historical'=>$historicalAvg,'history_count'=>$historyCount,'demand'=>$demand,'factor'=>$factor,'adjustment'=>$extra,'suggested'=>$suggested,'low'=>$low,'high'=>$high,'total'=>$suggested*$days,'start'=>$start,'end'=>$end];
+ }catch(Throwable $e){$error=$e->getMessage();}
+}
+?><!doctype html><html lang="sq"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Çmimi inteligjent – ALBERTI</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f1f4f8;color:#172b42;font:14px Arial,sans-serif}.wrap{max-width:1150px;margin:24px auto;padding:0 16px}.hero,.panel,.metric{background:#fff;border:1px solid #e1e7ed;border-radius:14px;padding:19px;margin-bottom:15px}.hero{background:linear-gradient(120deg,#14263c,#263d58);color:white;border-bottom:4px solid #d9a441}.hero h1{margin:0 0 7px}.hero p{color:#d5deea;max-width:750px}.btn,button{display:inline-block;border:0;border-radius:8px;background:#d9a441;color:#172b42;padding:11px 15px;text-decoration:none;font-weight:bold;cursor:pointer}.alt{background:#e9eef3}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.metric small{color:#718096}.metric b{display:block;font-size:23px;margin-top:7px}.formgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.formgrid label{display:block;font-weight:bold;font-size:12px;color:#586a7d;margin-bottom:5px}.formgrid input,.formgrid select{width:100%;padding:11px;border:1px solid #ccd5df;border-radius:8px;font:inherit}.wide{grid-column:1/-1}.result{background:#14263c;color:white;border-radius:14px;padding:22px;margin-bottom:15px}.price{font-size:42px;font-weight:800;color:#f3c86d}.muted{color:#728096;font-size:12px}.result .muted{color:#d5deea}.alert{padding:12px;background:#fff0e8;color:#8a3b17;border-radius:8px}.tag{display:inline-block;padding:6px 9px;background:#eaf0f6;border-radius:30px;font-size:12px;font-weight:bold}.result .tag{background:#30465f;color:#f3d28b}.bar{height:12px;background:#e8edf2;border-radius:20px;overflow:hidden;margin:8px 0}.bar span{display:block;height:100%;background:#d9a441}.tips{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.tip{padding:14px;background:#f6f8fa;border-radius:10px}.tip b{display:block;margin-bottom:5px}.notice{background:#fff8e8;border-left:4px solid #d9a441;padding:13px;border-radius:7px;color:#614c21}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:15px}@media(max-width:760px){.grid,.formgrid,.tips{grid-template-columns:1fr 1fr}.wrap{margin:12px auto;padding:0 10px}.price{font-size:34px}}@media(max-width:440px){.grid,.formgrid,.tips{grid-template-columns:1fr}}
+</style></head><body><main class="wrap"><header class="hero"><img src="https://raw.githubusercontent.com/metateam68-ctrl/rentacar-albertii/main/assets/alberti-logo.svg" alt="ALBERTI" style="width:205px;max-width:65%;margin-bottom:10px"><h1>✦ ÇMIMI INTELIGJENT I QIRASË</h1><p>Një ndihmës për të mos e dhënë veturën shumë lirë kur kërkesa është e lartë dhe për të qenë konkurrues kur flota ka hapësirë të lirë.</p><a class="btn alt" href="index.php?admin=1">← Paneli kryesor</a></header>
+<section class="panel"><h2 style="margin-top:0">Simulo çmimin për një rezervim</h2><form method="get" class="formgrid"><div><label>Vetura</label><select name="vehicle_id" required><option value="">Zgjedh veturën</option><?php foreach($vehicles as $v):?><option value="<?=$v['id']?>" <?=$vehicleId===(int)$v['id']?'selected':''?>><?=h($v['name'].' · '.$v['plate_number'])?> — €<?=number_format((float)$v['daily_price'],2)?></option><?php endforeach;?></select></div><div><label>Data e marrjes</label><input type="date" name="start" value="<?=h($start)?>" required></div><div><label>Data e kthimit</label><input type="date" name="end" value="<?=h($end)?>" required></div><div><label>Ndryshim manual (%)</label><input type="number" name="adjustment" min="-30" max="50" step="1" value="<?=h($extra)?>"></div><div class="wide"><button name="calculate" value="1">Llogarit çmimin e rekomanduar</button></div></form></section>
+<?php if($error):?><p class="alert"><?=h($error)?></p><?php endif;?>
+<?php if($result):?><section class="result"><span class="tag">Rekomandim orientues · <?=h($result['demand'])?> kërkesë</span><p style="margin:15px 0 4px;color:#d5deea">Çmimi i sugjeruar për ditë</p><div class="price">€<?=number_format($result['suggested'],2)?></div><p class="muted"><?=h($result['vehicle']['name'].' · '.$result['vehicle']['plate_number'])?> · <?=h(date('d.m.Y',strtotime($result['start'])))?> – <?=h(date('d.m.Y',strtotime($result['end'])))?> · <?=$result['days']?> ditë</p><div class="actions"><button type="button" onclick="navigator.clipboard.writeText('<?=number_format($result['suggested'],2,'.','')?>').then(()=>this.textContent='U kopjua!')">Kopjo çmimin</button><a class="btn alt" href="quick_contract.php">Hap kontratën e shpejtë</a></div></section>
+<section class="grid"><div class="metric"><small>Çmimi bazë i veturës</small><b>€<?=number_format($result['base'],2)?></b></div><div class="metric"><small>Çmimi i sugjeruar</small><b>€<?=number_format($result['suggested'],2)?></b></div><div class="metric"><small>Intervali i rekomanduar</small><b>€<?=number_format($result['low'],2)?>–<?=number_format($result['high'],2)?></b></div><div class="metric"><small>Totali për periudhën</small><b>€<?=number_format($result['total'],2)?></b></div></section>
+<section class="panel"><h2 style="margin-top:0">Pse po rekomandohet ky çmim?</h2><div class="tips"><div class="tip"><b>Ngarkesa e flotës</b><strong><?=number_format($result['occupancy'],1)?>%</strong><div class="bar"><span style="width:<?=min(100,$result['occupancy'])?>%"></span></div><span class="muted"><?=$result['booked_days']?> ditë-veturë të rezervuara nga <?=$result['capacity']?> ditë-veturë në dispozicion.</span></div><div class="tip"><b>Kërkesa e vlerësuar</b><strong><?=h($result['demand'])?></strong><p class="muted">Ndikim automatik <?=($result['factor']>0?'+':'')?><?=number_format($result['factor'],0)?>% sipas ngarkesës së flotës.</p></div><div class="tip"><b>Historiku i kësaj veture</b><strong><?=$result['historical']!==null?'€'.number_format($result['historical'],2).'/ditë':'Nuk ka të dhëna të mjaftueshme'?></strong><p class="muted"><?=$result['history_count']?> kontrata me çmim të ruajtur gjatë 12 muajve të fundit.</p></div></div>
+<?php if($result['conflicts']>0):?><p class="notice" style="margin-top:15px">Kujdes: kjo veturë ka <?=$result['conflicts']?> rezervim(e) që mbivendosen me periudhën. Kontrollo kalendarin para se të japësh ofertë.</p><?php endif;?>
+<p class="muted" style="margin-top:15px">Ndryshimi manual i aplikuar: <?=($result['adjustment']>0?'+':'')?><?=number_format($result['adjustment'],0)?>%. Çmimi përdor çmimin bazë, historikun e kontratave kur është i disponueshëm dhe ngarkesën aktuale të flotës.</p></section><?php endif;?>
+<section class="notice"><b>Me rëndësi:</b> Ky është rekomandim i brendshëm, jo çmim automatik për klientin. Nuk kontrollon çmimet e konkurrencës dhe nuk merr parasysh festa/evente lokale apo gjendjen e veçantë të veturës. Vendimin final e merr ti.</section>
+</main></body></html>
