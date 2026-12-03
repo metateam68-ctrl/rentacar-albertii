@@ -37,7 +37,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
    if(!in_array($status,['open','in_progress','done','cancelled'],true))$status='open';
    if($due!==''&&!preg_match('/^\d{4}-\d{2}-\d{2}$/',$due))throw new RuntimeException('Data e përfundimit nuk është valide.');
    if(!$hasEmployees)$assigned=0;
-   if($assigned && !in_array($assigned,array_column($employees,'id'),true))$assigned=0;
+   if($assigned && !in_array($assigned,array_map('intval',array_column($employees,'id')),true))$assigned=0;
    if($id){$s=$pdo->prepare("UPDATE admin_tasks SET title=?,description=?,category=?,priority=?,status=?,due_date=?,assigned_to=?,completed_at=IF(?='done',COALESCE(completed_at,NOW()),NULL) WHERE id=?");$s->execute([$title,$description?:null,$category,$priority,$status,$due?:null,$assigned?:null,$status,$id]);alberti_audit($pdo,'Ndryshim detyre administrimi','Detyra #'.$id.' · '.$title);}
    else{$s=$pdo->prepare("INSERT INTO admin_tasks(title,description,category,priority,status,due_date,assigned_to,created_by,completed_at) VALUES(?,?,?,?,?,?,?,?,IF(?='done',NOW(),NULL))");$s->execute([$title,$description?:null,$category,$priority,$status,$due?:null,$assigned?:null,(int)$_SESSION['admin_id'],$status]);alberti_audit($pdo,'Krijim detyre administrimi',$title);}
    header('Location: task_manager.php');exit;
