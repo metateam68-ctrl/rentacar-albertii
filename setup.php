@@ -8,7 +8,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
  $host=trim($_POST['host']);$db=trim($_POST['db']);$user=trim($_POST['user']);$pass=$_POST['pass'];$admin=trim($_POST['admin']);$apass=$_POST['apass'];
  if(strlen($apass)<12)throw new Exception('Fjalëkalimi i administratorit duhet të ketë së paku 12 karaktere.');
  $pdo=new PDO("mysql:host=$host;charset=utf8mb4",$user,$pass,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
-  $pdo->exec("USE \`$db\`");
+  $pdo->exec("USE `$db`");
  $sql=[
  "CREATE TABLE admins(id INT AUTO_INCREMENT PRIMARY KEY,username VARCHAR(80) UNIQUE NOT NULL,password_hash VARCHAR(255) NOT NULL)",
  "CREATE TABLE vehicles(id INT AUTO_INCREMENT PRIMARY KEY,name VARCHAR(150) NOT NULL,category VARCHAR(80),daily_price DECIMAL(10,2) NOT NULL,transmission VARCHAR(50),fuel VARCHAR(50),image_url TEXT,available TINYINT(1) DEFAULT 1,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)",
