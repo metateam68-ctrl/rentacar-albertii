@@ -24,14 +24,16 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS booking_details (
  deposit_method VARCHAR(40) NULL, excess DECIMAL(10,2) NOT NULL DEFAULT 0, notes TEXT NULL, damage_check TEXT NULL,
  representative VARCHAR(160) NULL, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+$priceColumn=$pdo->query("SHOW COLUMNS FROM booking_details LIKE 'agreed_daily_price'")->fetch();
+if(!$priceColumn)$pdo->exec("ALTER TABLE booking_details ADD COLUMN agreed_daily_price DECIMAL(10,2) NULL");
 $dq=$pdo->prepare('SELECT * FROM booking_details WHERE booking_id=?');$dq->execute([$id]);$d=$dq->fetch()?:[];
 $eq=$pdo->prepare('SELECT name_snapshot,pricing_type,unit_price,quantity,line_total FROM booking_extras WHERE booking_id=? ORDER BY id');$eq->execute([$id]);$selectedExtras=$eq->fetchAll();$selectedExtrasTotal=array_sum(array_map(fn($x)=>(float)$x['line_total'],$selectedExtras));
 $cq=$pdo->prepare('SELECT * FROM customers WHERE phone=? ORDER BY id DESC LIMIT 1');$cq->execute([$b['phone']]);$customer=$cq->fetch()?:[];
-$fields=['birth_date','birth_place','personal_id','nationality','address','licence_no','licence_category','licence_expiry','emergency_contact','extra_driver','extra_driver_licence','extra_driver_expiry','vehicle_year','vin','vehicle_color','vehicle_fuel','vehicle_transmission','registration_expiry','green_card','equipment','cross_border','allowed_countries','km_limit','pickup_time','return_time','pickup_location','return_location','pickup_km','return_km','pickup_fuel','return_fuel','extras','paid','payment_method','deposit','deposit_method','excess','notes','damage_check','representative'];
+$fields=['birth_date','birth_place','personal_id','nationality','address','licence_no','licence_category','licence_expiry','emergency_contact','extra_driver','extra_driver_licence','extra_driver_expiry','vehicle_year','vin','vehicle_color','vehicle_fuel','vehicle_transmission','registration_expiry','green_card','equipment','cross_border','allowed_countries','km_limit','pickup_time','return_time','pickup_location','return_location','pickup_km','return_km','pickup_fuel','return_fuel','agreed_daily_price','extras','paid','payment_method','deposit','deposit_method','excess','notes','damage_check','representative'];
 $defaults=['birth_date'=>$customer['birth_date']??'','personal_id'=>$customer['personal_id']??'','address'=>$customer['address']??''];
 if($_SERVER['REQUEST_METHOD']==='POST'){
  if(!hash_equals($_SESSION['csrf']??'',$_POST['csrf']??'')){http_response_code(403);exit('Kërkesë e pavlefshme.');}
- $values=[];foreach($fields as $f){$v=trim((string)($_POST[$f]??''));$values[$f]=($v===''?null:$v);}foreach(['extras','paid','deposit','excess'] as $numericField){$values[$numericField]=($values[$numericField]===null)?0:(float)$values[$numericField];}
+ $values=[];foreach($fields as $f){$v=trim((string)($_POST[$f]??''));$values[$f]=($v===''?null:$v);}foreach(['agreed_daily_price','extras','paid','deposit','excess'] as $numericField){$values[$numericField]=($values[$numericField]===null)?0:(float)$values[$numericField];}
  $values['booking_id']=$id;
  $cols=array_merge(['booking_id'],$fields);
  $updates=implode(',',array_map(fn($f)=>"$f=VALUES($f)",$fields));
@@ -41,7 +43,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
 }
 foreach($defaults as $k=>$v){if(empty($d[$k]) && $v!=='')$d[$k]=$v;}
 $days=max(1,(int)((strtotime($b['end_date'])-strtotime($b['start_date']))/86400));
-$daily=(float)$b['daily_price'];$manualExtras=(float)($d['extras']??0);$extras=$manualExtras+$selectedExtrasTotal;$total=$days*$daily+$extras;
+$daily=(float)($d['agreed_daily_price']??$b['daily_price']);$manualExtras=(float)($d['extras']??0);$extras=$manualExtras+$selectedExtrasTotal;$total=$days*$daily+$extras;
 $paid=(float)($d['paid']??0);$remaining=max(0,$total-$paid);
 $edit=isset($_GET['edit']);
 function val($d,$k,$fallback=''): string { return h($d[$k]??$fallback); }
@@ -59,7 +61,7 @@ $csrf=$_SESSION['csrf']??=bin2hex(random_bytes(32));
 <?php
 $groups=[
 'Klienti dhe shoferi'=>['birth_date'=>'Data e lindjes','birth_place'=>'Vendi i lindjes','personal_id'=>'Nr. personal / ID','nationality'=>'Shtetësia','address'=>'Adresa e plotë','licence_no'=>'Nr. patentës','licence_category'=>'Kategoria e patentës','licence_expiry'=>'Skadon patenta','emergency_contact'=>'Kontakt emergjent','extra_driver'=>'Shoferi shtesë – emri','extra_driver_licence'=>'Patenta e shoferit shtesë','extra_driver_expiry'=>'Skadon patenta shtesë'],
-'Automjeti'=>['vehicle_year'=>'Viti i prodhimit','vin'=>'Nr. shasisë (VIN)','vehicle_color'=>'Ngjyra','vehicle_fuel'=>'Karburanti','vehicle_transmission'=>'Transmisioni','registration_expiry'=>'Regjistrimi deri më','green_card'=>'Karton i gjelbër / sigurim','equipment'=>'Pajisjet e dorëzuara','cross_border'=>'Dalja jashtë Kosovës','allowed_countries'=>'Shtetet e lejuara','km_limit'=>'Limiti i kilometrave'],
+'Automjeti'=>['agreed_daily_price'=>'Çmimi i dakorduar / ditë (€)','vehicle_year'=>'Viti i prodhimit','vin'=>'Nr. shasisë (VIN)','vehicle_color'=>'Ngjyra','vehicle_fuel'=>'Karburanti','vehicle_transmission'=>'Transmisioni','registration_expiry'=>'Regjistrimi deri më','green_card'=>'Karton i gjelbër / sigurim','equipment'=>'Pajisjet e dorëzuara','cross_border'=>'Dalja jashtë Kosovës','allowed_countries'=>'Shtetet e lejuara','km_limit'=>'Limiti i kilometrave'],
 'Marrja dhe kthimi'=>['pickup_time'=>'Ora e marrjes','return_time'=>'Ora e kthimit','pickup_location'=>'Vendi i marrjes','return_location'=>'Vendi i kthimit','pickup_km'=>'KM në marrje','return_km'=>'KM në kthim','pickup_fuel'=>'Derivati në marrje','return_fuel'=>'Derivati në kthim'],
 'Pagesa dhe kontrolli'=>['extras'=>'Shtesa (€)','paid'=>'Shuma e paguar (€)','payment_method'=>'Mënyra e pagesës','deposit'=>'Depozita (€)','deposit_method'=>'Mënyra e depozitës','excess'=>'Franshiza / përgjegjësia (€)','damage_check'=>'Kontrolli i dëmtimeve / checklist','notes'=>'Vërejtje dhe dëmtime ekzistuese','representative'=>'Përfaqësuesi i biznesit']
 ];
