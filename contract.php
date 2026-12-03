@@ -25,12 +25,13 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS booking_details (
  representative VARCHAR(160) NULL, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 $dq=$pdo->prepare('SELECT * FROM booking_details WHERE booking_id=?');$dq->execute([$id]);$d=$dq->fetch()?:[];
+$eq=$pdo->prepare('SELECT name_snapshot,pricing_type,unit_price,quantity,line_total FROM booking_extras WHERE booking_id=? ORDER BY id');$eq->execute([$id]);$selectedExtras=$eq->fetchAll();$selectedExtrasTotal=array_sum(array_map(fn($x)=>(float)$x['line_total'],$selectedExtras));
 $cq=$pdo->prepare('SELECT * FROM customers WHERE phone=? ORDER BY id DESC LIMIT 1');$cq->execute([$b['phone']]);$customer=$cq->fetch()?:[];
 $fields=['birth_date','birth_place','personal_id','nationality','address','licence_no','licence_category','licence_expiry','emergency_contact','extra_driver','extra_driver_licence','extra_driver_expiry','vehicle_year','vin','vehicle_color','vehicle_fuel','vehicle_transmission','registration_expiry','green_card','equipment','cross_border','allowed_countries','km_limit','pickup_time','return_time','pickup_location','return_location','pickup_km','return_km','pickup_fuel','return_fuel','extras','paid','payment_method','deposit','deposit_method','excess','notes','damage_check','representative'];
 $defaults=['birth_date'=>$customer['birth_date']??'','personal_id'=>$customer['personal_id']??'','address'=>$customer['address']??''];
 if($_SERVER['REQUEST_METHOD']==='POST'){
  if(!hash_equals($_SESSION['csrf']??'',$_POST['csrf']??'')){http_response_code(403);exit('Kërkesë e pavlefshme.');}
- $values=[];foreach($fields as $f){$v=trim((string)($_POST[$f]??''));$values[$f]=($v==='')?null:$v;}
+ $values=[];foreach($fields as $f){$v=trim((string)($_POST[$f]??''));$values[$f]=($v===''?null:$v);}foreach(['extras','paid','deposit','excess'] as $numericField){$values[$numericField]=($values[$numericField]===null)?0:(float)$values[$numericField];}
  $values['booking_id']=$id;
  $cols=array_merge(['booking_id'],$fields);
  $updates=implode(',',array_map(fn($f)=>"$f=VALUES($f)",$fields));
@@ -40,7 +41,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
 }
 foreach($defaults as $k=>$v){if(empty($d[$k]) && $v!=='')$d[$k]=$v;}
 $days=max(1,(int)((strtotime($b['end_date'])-strtotime($b['start_date']))/86400));
-$daily=(float)$b['daily_price'];$extras=(float)($d['extras']??0);$total=$days*$daily+$extras;
+$daily=(float)$b['daily_price'];$manualExtras=(float)($d['extras']??0);$extras=$manualExtras+$selectedExtrasTotal;$total=$days*$daily+$extras;
 $paid=(float)($d['paid']??0);$remaining=max(0,$total-$paid);
 $edit=isset($_GET['edit']);
 function val($d,$k,$fallback=''): string { return h($d[$k]??$fallback); }
@@ -91,7 +92,9 @@ foreach($groups as $heading=>$items){echo '<h3>'.h($heading).'</h3><div class="f
 <tr><td>Vendi</td><td><?=val($d,'pickup_location')?></td><td><?=val($d,'return_location')?></td></tr>
 <tr><td>Kilometrat</td><td><?=val($d,'pickup_km')?> km</td><td><?=val($d,'return_km')?> km</td></tr>
 <tr><td>Derivati</td><td><?=val($d,'pickup_fuel')?></td><td><?=val($d,'return_fuel')?></td></tr></table>
-<div class="section-title">4. TARIFAT, PAGESA DHE DEPOZITA E SIGURISË</div><div class="grid">
+<div class="section-title">4. TARIFAT, SHËRBIMET SHTESË, PAGESA DHE DEPOZITA</div>
+<?php if($selectedExtras):?><table class="table"><tr><th>Shërbimi shtesë</th><th>Çmimi</th><th>Sasia</th><th>Gjithsej</th></tr><?php foreach($selectedExtras as $sx):?><tr><td><?=h($sx['name_snapshot'])?></td><td><?=money($sx['unit_price'])?> € <?= $sx['pricing_type']==='per_day'?'/ ditë':'' ?></td><td><?=h($sx['quantity'])?></td><td><?=money($sx['line_total'])?> €</td></tr><?php endforeach;?></table><?php endif;?>
+<div class="grid">
 <div class="field"><span>Numri i ditëve:</span><b><?=$days?> ditë</b></div><div class="field"><span>Çmimi ditor:</span><b><?=money($daily)?> €</b></div>
 <div class="field"><span>Shtesa:</span><b><?=money($extras)?> €</b></div><div class="field"><span>Totali i qirasë:</span><b><?=money($total)?> €</b></div>
 <div class="field"><span>Shuma e paguar:</span><b><?=money($paid)?> € (<?=val($d,'payment_method')?>)</b></div><div class="field"><span>Mbetja për pagesë:</span><b><?=money($remaining)?> €</b></div>
