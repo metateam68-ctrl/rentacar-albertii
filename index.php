@@ -44,7 +44,7 @@ $admin=$_GET['admin']??'';
 $vehicles=$pdo->query('SELECT * FROM vehicles ORDER BY id DESC')->fetchAll();
 $extrasCatalog=$pdo->query('SELECT * FROM extras_catalog WHERE active=1 ORDER BY sort_order,name')->fetchAll();
 $brand='RENT A CAR ALBERTI SH.P.K.';
-?><!doctype html><html lang="sq"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?=e($brand)?></title><link rel="stylesheet" href="style.css"></head><body>
+?><!doctype html><html lang="sq"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?=e($brand)?></title><link rel="stylesheet" href="style.css?v=20261203-pro"></head><body>
 <header class="top"><a class="logo" href="index.php">ALBERTI<span> RENT A CAR</span></a><nav><a href="index.php#fleet">Vetura</a><a href="index.php#booking">Rezervo</a><a href="index.php#contact">Kontakti</a><a class="navbtn" href="?admin=1">Administrimi</a></nav></header>
 <?php if($admin!=='' && !logged()): ?><main class="login"><h1>Hyrje në administrim</h1><?php if(!empty($error)) echo '<p class="alert">'.e($error).'</p>'; ?><form method="post"><input type="hidden" name="csrf" value="<?=e(csrf())?>"><input type="hidden" name="action" value="login"><label>Përdoruesi</label><input name="username" required><label>Fjalëkalimi</label><input type="password" name="password" required><button>Hyr</button></form></main>
 <?php elseif($admin!==''): ?><main class="admin"><div class="adminhead"><div><small>PANELI I KONTROLLIT</small><h1>Mirë se erdhe</h1></div><form method="post"><input type="hidden" name="csrf" value="<?=e(csrf())?>"><button name="action" value="logout" class="secondary">Dil</button></form></div><div class="tabs"><a href="?admin=1">Përmbledhje</a><a href="?admin=vehicles">Vetura</a><a href="?admin=bookings">Rezervimet</a><a href="?admin=payments">Pagesat</a><a href="manage.php">Modulet tjera</a></div>
@@ -57,6 +57,7 @@ $pending=(int)$pdo->query("SELECT COUNT(*) FROM bookings WHERE status='pending'"
 $confirmed=(int)$pdo->query("SELECT COUNT(*) FROM bookings WHERE status='confirmed'")->fetchColumn();
 $income=(float)$pdo->query('SELECT COALESCE(SUM(amount),0) FROM payments')->fetchColumn();
 $activeVehicles=(int)$pdo->query('SELECT COUNT(*) FROM vehicles WHERE available=1')->fetchColumn();
+$customerCount=(int)$pdo->query('SELECT COUNT(*) FROM customers')->fetchColumn();
 $today=date('Y-m-d');$weekEnd=date('Y-m-d',strtotime('+7 days'));
 $pickups=$pdo->prepare("SELECT b.id,b.customer_name,b.phone,b.start_date,b.end_date,v.name vehicle FROM bookings b LEFT JOIN vehicles v ON v.id=b.vehicle_id WHERE b.start_date BETWEEN ? AND ? AND b.status IN ('pending','confirmed') ORDER BY b.start_date,b.id LIMIT 8");$pickups->execute([$today,$weekEnd]);$pickupRows=$pickups->fetchAll();
 $returns=$pdo->prepare("SELECT b.id,b.customer_name,b.phone,b.start_date,b.end_date,v.name vehicle FROM bookings b LEFT JOIN vehicles v ON v.id=b.vehicle_id WHERE b.end_date BETWEEN ? AND ? AND b.status IN ('confirmed','completed','active') ORDER BY b.end_date,b.id LIMIT 8");$returns->execute([$today,$weekEnd]);$returnRows=$returns->fetchAll();
@@ -65,12 +66,13 @@ $monthRows=$pdo->query("SELECT DATE_FORMAT(paid_at,'%b') label, SUM(amount) tota
 $maxMonth=max(1.0,...array_map(fn($r)=>(float)$r['total'],$monthRows));
 ?><div class="dashboard-grid">
 <section class="dash-main">
-<div class="welcome-strip"><div><span class="eyebrow">PËRMBLEDHJE E BIZNESIT</span><h2>Mirë se erdhe në Alberti</h2><p>Gjendja e flotës dhe operacionet e përditshme · <?=date('d.m.Y')?></p></div><a class="dash-primary" href="?admin=vehicles">＋ Shto veturë</a></div>
+<div class="welcome-strip"><div><span class="eyebrow">PËRMBLEDHJE E BIZNESIT</span><h2>Mirë se erdhe në Alberti</h2><p>Gjendja e flotës dhe operacionet e përditshme · <?=date('d.m.Y')?></p></div><div class="dash-actions"><a class="dash-secondary" href="demo_seed.php">＋ Ngarko të dhënat demo</a><a class="dash-primary" href="?admin=vehicles">＋ Shto veturë</a></div></div>
 <div class="kpi-grid">
 <a class="kpi-card" href="?admin=bookings"><span class="kpi-icon">▤</span><span class="kpi-label">Rezervime gjithsej</span><strong><?=$count?></strong><small>Gjithë rezervimet</small></a>
 <a class="kpi-card" href="?admin=bookings"><span class="kpi-icon amber">◷</span><span class="kpi-label">Në pritje</span><strong><?=$pending?></strong><small>Kërkojnë konfirmim</small></a>
 <a class="kpi-card" href="?admin=payments"><span class="kpi-icon green">€</span><span class="kpi-label">Pagesa të regjistruara</span><strong>€<?=number_format($income,2)?></strong><small>Pagesa të regjistruara</small></a>
 <a class="kpi-card" href="?admin=vehicles"><span class="kpi-icon blue">▣</span><span class="kpi-label">Vetura aktive</span><strong><?=$activeVehicles?></strong><small><?=$confirmed?> rezervime të konfirmuara</small></a>
+<a class="kpi-card" href="manage.php?tab=customers"><span class="kpi-icon violet">♙</span><span class="kpi-label">Klientë të regjistruar</span><strong><?=$customerCount?></strong><small>Klientë në databazë</small></a>
 </div>
 <div class="dash-panels">
 <section class="dash-panel revenue-panel"><div class="panel-heading"><div><span class="eyebrow">FINANCAT</span><h3>Pagesat e 6 muajve të fundit</h3></div><a href="?admin=payments">Shiko pagesat →</a></div>
