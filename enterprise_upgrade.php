@@ -71,7 +71,8 @@ foreach ($tablesToBranch as $table) {
     }
     $pdo->prepare("UPDATE `$table` SET branch_id=? WHERE branch_id IS NULL")->execute([$defaultBranchId]);
     if (!indexExists($pdo, $table, 'idx_' . $table . '_branch')) {
-        $pdo->exec("CREATE INDEX idx_`$table`_branch ON `$table`(branch_id)");
+        $indexName = "idx_" . $table . "_branch";
+        $pdo->exec("CREATE INDEX `$indexName` ON `$table`(branch_id)");
     }
 }
 
