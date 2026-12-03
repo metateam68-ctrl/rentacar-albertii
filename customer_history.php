@@ -1,0 +1,48 @@
+<?php
+declare(strict_types=1);
+session_start();
+if(empty($_SESSION['admin_id'])){http_response_code(403);exit('Vetëm administratori mund të hapë historikun e klientëve.');}
+require __DIR__.'/config.local.php';
+$pdo=new PDO('mysql:host='.DB_HOST.';dbname='.DB_NAME.';charset=utf8mb4',DB_USER,DB_PASS,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
+function h($v):string{return htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');}
+function hasTable(PDO $pdo,string $name):bool{$q=$pdo->prepare('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name=?');$q->execute([$name]);return (int)$q->fetchColumn()>0;}
+$search=trim((string)($_GET['q']??''));$customerId=(int)($_GET['id']??0);$customer=null;$bookings=[];$totals=['rentals'=>0,'paid'=>0,'deposit'=>0,'returned'=>0,'retained'=>0];
+if($customerId){$q=$pdo->prepare('SELECT * FROM customers WHERE id=?');$q->execute([$customerId]);$customer=$q->fetch()?:null;}
+if($customer){
+ $phone=(string)$customer['phone'];
+ $hasDetails=hasTable($pdo,'booking_details');$hasInspections=hasTable($pdo,'rental_inspections');$hasDeposits=hasTable($pdo,'deposit_transactions');
+ $joins=$hasDetails?'LEFT JOIN booking_details d ON d.booking_id=b.id':'';
+ $joins.=$hasInspections?' LEFT JOIN rental_inspections ri ON ri.booking_id=b.id':'';
+ $depositJoin=$hasDeposits?" LEFT JOIN (SELECT booking_id,SUM(CASE WHEN transaction_type='received' THEN amount ELSE 0 END) received,SUM(CASE WHEN transaction_type='returned' THEN amount ELSE 0 END) returned,SUM(CASE WHEN transaction_type='retained' THEN amount ELSE 0 END) retained FROM deposit_transactions GROUP BY booking_id) dep ON dep.booking_id=b.id":'';
+ $detailCols=$hasDetails?',COALESCE(d.deposit,0) deposit,COALESCE(d.paid,0) contract_paid':'';
+ $inspectCols=$hasInspections?',ri.pickup_checked_at,ri.return_checked_at,ri.return_condition':'';
+ $depositCols=$hasDeposits?',COALESCE(dep.received,0) deposit_received,COALESCE(dep.returned,0) deposit_returned,COALESCE(dep.retained,0) deposit_retained':'';
+ $sql="SELECT b.id,b.customer_name,b.phone,b.start_date,b.end_date,b.status,b.created_at,v.name vehicle,v.plate_number,
+ COALESCE(pay.total_paid,0) total_paid $detailCols $inspectCols $depositCols
+ FROM bookings b LEFT JOIN vehicles v ON v.id=b.vehicle_id
+ LEFT JOIN (SELECT booking_id,SUM(amount) total_paid FROM payments GROUP BY booking_id) pay ON pay.booking_id=b.id
+ $joins $depositJoin WHERE b.phone=? ORDER BY b.start_date DESC,b.id DESC";
+ $q=$pdo->prepare($sql);$q->execute([$phone]);$bookings=$q->fetchAll();
+ $totals['rentals']=count($bookings);
+ foreach($bookings as $b){$totals['paid']+=(float)$b['total_paid'];$totals['deposit']+=(float)($b['deposit']??0);$totals['returned']+=(float)($b['deposit_returned']??0);$totals['retained']+=(float)($b['deposit_retained']??0);}
+}
+$listQ=$pdo->prepare("SELECT id,full_name,phone,email,created_at FROM customers WHERE (?='' OR full_name LIKE ? OR phone LIKE ?) ORDER BY full_name LIMIT 100");
+$like='%'.$search.'%';$listQ->execute([$search,$like,$like]);$customerRows=$listQ->fetchAll();
+?><!doctype html><html lang="sq"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Historiku i klientëve – ALBERTI</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f4f8;color:#1d2d40;font:14px Arial,sans-serif}.wrap{max-width:1250px;margin:auto;padding:22px}.head{background:#14263c;color:#fff;padding:22px 24px;border-bottom:4px solid #d9a441;border-radius:10px;display:flex;justify-content:space-between;gap:15px;align-items:center;flex-wrap:wrap}.head h1{margin:0 0 6px;font-size:23px}.head p{margin:0;color:#d4deea}.btn{display:inline-block;border:0;border-radius:6px;background:#d9a441;color:#172536;padding:10px 14px;text-decoration:none;font-weight:bold;cursor:pointer}.btn.alt{background:#fff;color:#24364b;border:1px solid #d8e0e8}.panel{background:#fff;border:1px solid #e1e7ee;border-radius:10px;padding:17px;margin-top:15px}.search{display:flex;gap:9px;flex-wrap:wrap}.search input{flex:1;min-width:220px;padding:11px;border:1px solid #d6dee8;border-radius:6px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:15px}.stat{background:#fff;border:1px solid #e1e7ee;border-radius:9px;padding:15px}.stat small{display:block;color:#718096}.stat strong{display:block;font-size:23px;margin-top:8px}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:760px}th,td{padding:11px 9px;border-bottom:1px solid #edf0f4;text-align:left;vertical-align:top}th{font-size:12px;color:#6b7889;background:#f7f9fb}td small{color:#778598}.status{display:inline-block;background:#eef2f6;padding:4px 7px;border-radius:20px;font-size:11px}.green{color:#23794d}.gold{color:#946312}.profile{display:flex;gap:18px;align-items:center;flex-wrap:wrap}.avatar{width:54px;height:54px;border-radius:50%;background:#e9eef5;color:#14263c;display:grid;place-items:center;font-size:22px;font-weight:bold}.profile h2{margin:0 0 5px}.muted{font-size:12px;color:#718096;line-height:1.5}.empty{padding:18px;color:#718096}@media(max-width:800px){.grid{grid-template-columns:repeat(2,1fr)}.wrap{padding:10px}}@media(max-width:450px){.grid{grid-template-columns:1fr 1fr}.stat strong{font-size:19px}}
+</style></head><body><main class="wrap">
+<header class="head"><div><h1>HISTORIKU I KLIENTËVE</h1><p>Kontratat, pagesat, depozitat dhe kthimet në një profil të vetëm.</p></div><a class="btn alt" href="index.php?admin=1">← Paneli kryesor</a></header>
+<section class="panel"><form class="search" method="get"><input name="q" value="<?=h($search)?>" placeholder="Kërko sipas emrit ose numrit të telefonit..."><button class="btn">Kërko klientin</button><a class="btn alt" href="customer_history.php">Pastro</a></form></section>
+<?php if($customer):?>
+<section class="panel"><div class="profile"><div class="avatar"><?=h(mb_strtoupper(mb_substr((string)$customer['full_name'],0,1,'UTF-8'),'UTF-8'))?></div><div><h2><?=h($customer['full_name'])?></h2><div><?=h($customer['phone'])?> · <?=h($customer['email']??'Pa email')?></div><small class="muted">Klient që nga <?=h(substr((string)$customer['created_at'],0,10))?> · Nr. personal: <?=h($customer['personal_id']??'—')?> · Adresa: <?=h($customer['address']??'—')?></small></div><a class="btn alt" href="customer_history.php?q=<?=rawurlencode($phone)?>">Kthehu te kërkimi</a></div>
+<div class="grid"><div class="stat"><small>Rezervime gjithsej</small><strong><?=h($totals['rentals'])?></strong></div><div class="stat"><small>Pagesa të regjistruara</small><strong>€<?=number_format($totals['paid'],2)?></strong></div><div class="stat"><small>Depozita në kontrata</small><strong>€<?=number_format($totals['deposit'],2)?></strong></div><div class="stat"><small>Depozita të kthyera / mbajtura</small><strong>€<?=number_format($totals['returned']+$totals['retained'],2)?></strong></div></div>
+</section>
+<section class="panel"><h2>Historiku i rezervimeve</h2><div class="tablewrap"><table><thead><tr><th>Rezervimi</th><th>Vetura</th><th>Periudha</th><th>Statusi</th><th>Pagesat</th><th>Depozita</th><th>Kontrollet</th><th>Dokumentet</th></tr></thead><tbody>
+<?php foreach($bookings as $b):$dep=(float)($b['deposit_received']??0);if($dep<=0)$dep=(float)($b['deposit']??0);$ret=(float)($b['deposit_returned']??0);$held=(float)($b['deposit_retained']??0);?>
+<tr><td><b>#<?=h($b['id'])?></b><br><small><?=h(substr((string)$b['created_at'],0,10))?></small></td><td><?=h($b['vehicle']??'—')?><br><small><?=h($b['plate_number']??'')?></small></td><td><?=h($b['start_date'])?><br><?=h($b['end_date'])?></td><td><span class="status"><?=h($b['status'])?></span></td><td class="green">€<?=number_format((float)$b['total_paid'],2)?></td><td>€<?=number_format($dep,2)?><br><small>Kthyer €<?=number_format($ret,2)?> · Mbajtur €<?=number_format($held,2)?></small></td><td><small>Marrja: <?=!empty($b['pickup_checked_at'])?'Po':'Jo'?> · Kthimi: <?=!empty($b['return_checked_at'])?'Po':'Jo'?></small></td><td><a href="contract.php?id=<?=$b['id']?>" target="_blank">Kontrata</a><br><a href="authorization.php?id=<?=$b['id']?>" target="_blank">Autorizimi</a><br><a href="inspection.php?id=<?=$b['id']?>" target="_blank">Kontrolli</a></td></tr>
+<?php endforeach;?><?php if(!$bookings):?><tr><td colspan="8" class="empty">Nuk u gjetën rezervime me këtë numër telefoni.</td></tr><?php endif;?>
+</tbody></table></div><p class="muted">Rezervimet lidhen përmes numrit të telefonit të klientit. Nëse klienti e ka ndryshuar numrin, rezervimet e vjetra me numrin tjetër nuk lidhen automatikisht.</p></section>
+<?php else:?>
+<section class="panel"><h2><?= $search!==''?'Rezultatet e kërkimit':'Klientët e regjistruar'?></h2><div class="tablewrap"><table><thead><tr><th>Klienti</th><th>Telefoni</th><th>Email</th><th>Regjistruar</th><th>Veprimi</th></tr></thead><tbody><?php foreach($customerRows as $c):?><tr><td><b><?=h($c['full_name'])?></b></td><td><?=h($c['phone'])?></td><td><?=h($c['email']??'—')?></td><td><?=h(substr((string)$c['created_at'],0,10))?></td><td><a class="btn" href="?id=<?=$c['id']?>">Hap profilin</a></td></tr><?php endforeach;?><?php if(!$customerRows):?><tr><td colspan="5" class="empty">Nuk u gjet asnjë klient. Provo emrin ose telefonin.</td></tr><?php endif;?></tbody></table></div><p class="muted">Shfaqen deri në 100 rezultate. Profili dhe historiku janë të dukshëm vetëm për administratorin.</p></section>
+<?php endif;?></main></body></html>
