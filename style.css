@@ -39,3 +39,9 @@ body{background:var(--paper);color:var(--ink);font-family:Inter,"Segoe UI",Arial
 .login button{border-radius:9px;background:#172b42}
 @media(max-width:900px){.admin{padding:24px 16px}.tabs{float:none;width:100%;min-height:0;flex-direction:row;overflow-x:auto;margin:18px 0;padding:10px}.tabs a{white-space:nowrap}.admin .stats{grid-template-columns:repeat(2,minmax(0,1fr))}.adminhead{padding:23px}.adminhead h1{font-size:25px}}
 @media(max-width:520px){.admin .stats{grid-template-columns:1fr 1fr;gap:10px}.admin .stat{padding:16px;min-height:110px}.admin .stat strong{font-size:27px}.adminhead{align-items:flex-start}.top{padding:15px 18px}.top nav{gap:12px}.top nav a{font-size:12px}}
+
+@media(min-width:901px){
+ .admin .stats,.admin>h2,.admin>.button,.admin>.panel,.admin>.formgrid,.admin>.tablewrap{margin-left:260px}
+ .admin .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .admin>.tablewrap{width:calc(100% - 260px)}
+}
