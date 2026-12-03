@@ -93,7 +93,7 @@ foreach($groups as $heading=>$items){echo '<h3>'.h($heading).'</h3><div class="f
 <tr><td>Kilometrat</td><td><?=val($d,'pickup_km')?> km</td><td><?=val($d,'return_km')?> km</td></tr>
 <tr><td>Derivati</td><td><?=val($d,'pickup_fuel')?></td><td><?=val($d,'return_fuel')?></td></tr></table>
 <div class="section-title">4. TARIFAT, SHËRBIMET SHTESË, PAGESA DHE DEPOZITA</div>
-<?php if($selectedExtras):?><table class="table"><tr><th>Shërbimi shtesë</th><th>Çmimi</th><th>Sasia</th><th>Gjithsej</th></tr><?php foreach($selectedExtras as $sx):?><tr><td><?=h($sx['name_snapshot'])?></td><td><?=money($sx['unit_price'])?> € <?= $sx['pricing_type']==='per_day'?'/ ditë':'' ?></td><td><?=h($sx['quantity'])?></td><td><?=money($sx['line_total'])?> €</td></tr><?php endforeach;?></table><?php endif;?>
+<?php if($selectedExtras):?><table class="table"><tr><th>Shërbimi shtesë</th><th>Çmimi</th><th>Sasia</th><th>Gjithsej</th></tr><?php foreach($selectedExtras as $sx):?><tr><td><?=h($sx['name_snapshot'])?></td><td><?=(float)$sx['unit_price']>0?money($sx['unit_price']).' €'.($sx['pricing_type']==='per_day'?' / ditë':''):'Sipas marrëveshjes'?></td><td><?=h($sx['quantity'])?></td><td><?=(float)$sx['line_total']>0?money($sx['line_total']).' €':'Konfirmohet nga stafi'?></td></tr><?php endforeach;?></table><?php endif;?>
 <div class="grid">
 <div class="field"><span>Numri i ditëve:</span><b><?=$days?> ditë</b></div><div class="field"><span>Çmimi ditor:</span><b><?=money($daily)?> €</b></div>
 <div class="field"><span>Shtesa:</span><b><?=money($extras)?> €</b></div><div class="field"><span>Totali i qirasë:</span><b><?=money($total)?> €</b></div>
