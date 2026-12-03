@@ -1,0 +1,40 @@
+name: Build cPanel demo package
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/demo-package.yml'
+  workflow_dispatch:
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build clean upload ZIP
+        run: |
+          mkdir -p package
+          cp .htaccess README.md birthday_cron.php config.example.php contract.php export.php index.php manage.php setup.php style.css upgrade.php whatsapp.php package/
+          cat > package/LEXO-PARA-INSTALIM.txt <<'EOF'
+          RENT A CAR ALBERTI – DEMO cPanel
+          
+          1. Ngarko përmbajtjen e kësaj dosjeje në htdocs.
+          2. Hape https://alberti-demo.byethost3.com/setup.php
+          3. Host MySQL: sql304.byethost3.com
+          4. DB name: emri i plotë që shfaqet te MySQL Databases (me prefiksin b3_...)
+          5. DB user: username i MySQL që shfaqet në panel.
+          6. DB password: fjalëkalimi i panelit të hostingut. Mos e dërgo askujt.
+          7. Krijo një fjalëkalim administratori të ri, së paku 12 karaktere.
+          8. Pas instalimit, fshije setup.php nga htdocs.
+          9. Hyr te /index.php?admin=1 dhe pastaj ekzekuto upgrade.php nga sesioni i administratorit.
+          10. Fshije upgrade.php pas përfundimit.
+          
+          Përdor vetëm të dhëna fiktive në këtë demo. Mos konfiguro WhatsApp me token real në hosting falas.
+          Skedari enterprise_upgrade.php nuk përfshihet: migrimi i tij nuk është verifikuar në këtë host.
+          EOF
+          cd package
+          zip -r ../rentacar-alberti-demo.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rentacar-alberti-demo
+          path: rentacar-alberti-demo.zip
+          retention-days: 7
