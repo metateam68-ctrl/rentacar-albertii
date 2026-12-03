@@ -39,7 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$error) {
         $amount = round((float)($_POST['amount'] ?? 0), 2);
         $method = trim((string)($_POST['method'] ?? 'Cash'));
         $reason = trim((string)($_POST['reason'] ?? ''));
-        if ($bookingId < 1 || !in_array($type, ['returned','retained'], true)) throw new RuntimeException('Veprimi nuk është valid.');
+        if ($bookingId < 1 || !in_array($type, ['received','returned','retained'], true)) throw new RuntimeException('Veprimi nuk është valid.');
         if (!is_finite($amount) || $amount <= 0) throw new RuntimeException('Shuma duhet të jetë më e madhe se zero.');
         $pdo->beginTransaction();
         $lock = $pdo->prepare('SELECT b.id, COALESCE(d.deposit,0) AS deposit FROM bookings b LEFT JOIN booking_details d ON d.booking_id=b.id WHERE b.id=? FOR UPDATE');
@@ -52,14 +52,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$error) {
             FROM deposit_transactions WHERE booking_id=?");
         $sum->execute([$bookingId]); $totals = $sum->fetch();
         $declared = (float)$booking['deposit'];
-        $received = (float)$totals['received'] > 0 ? (float)$totals['received'] : $declared;
+        $ledgerReceived = (float)$totals['received'];
+        $received = $ledgerReceived > 0 ? $ledgerReceived : $declared;
         $balance = max(0, $received - (float)$totals['returned'] - (float)$totals['retained']);
-        if ($amount > $balance + 0.001) throw new RuntimeException('Shuma tejkalon depozitën e mbetur (€'.number_format($balance,2).').');
+        if ($type === 'received') {
+            if ($declared <= 0) throw new RuntimeException('Kjo kontratë nuk ka depozitë të deklaruar. Plotëso depozitën te kontrata fillimisht.');
+            $toReceive = max(0, $declared - $ledgerReceived);
+            if ($amount > $toReceive + 0.001) throw new RuntimeException('Shuma tejkalon depozitën e deklaruar që mbetet për pranim (€'.number_format($toReceive,2).').');
+        } elseif ($amount > $balance + 0.001) {
+            throw new RuntimeException('Shuma tejkalon depozitën e mbetur (€'.number_format($balance,2).').');
+        }
         if ($type === 'retained' && $reason === '') throw new RuntimeException('Shëno arsyen e mbajtjes së depozitës.');
         $ins = $pdo->prepare('INSERT INTO deposit_transactions(booking_id,transaction_type,amount,method,reason,recorded_by,transaction_at) VALUES(?,?,?,?,?,?,NOW())');
         $ins->execute([$bookingId,$type,$amount,$method,$reason !== '' ? $reason : ($type === 'returned' ? 'Kthim depozite klientit' : null),(int)$_SESSION['admin_id']]);
         $pdo->commit();
-        $success = $type === 'returned' ? 'Kthimi i depozitës u regjistrua.' : 'Mbajtja e shumës nga depozita u regjistrua.';
+        $success = $type === 'received' ? 'Pranimi i depozitës u regjistrua.' : ($type === 'returned' ? 'Kthimi i depozitës u regjistrua.' : 'Mbajtja e shumës nga depozita u regjistrua.');
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
         $error = $e->getMessage();
@@ -92,10 +99,10 @@ if ($hasDetails) {
 body{background:#eef1f5;color:#203047;font-family:Arial,sans-serif}.dep{max-width:1200px;margin:28px auto;padding:0 16px}.dep-head{background:#12263d;color:#fff;padding:22px 25px;border-bottom:4px solid #d9a441}.dep-head h1{margin:0 0 6px;font-size:23px}.dep-head p{margin:0;color:#d9e2ec}.dep-card{background:#fff;padding:20px;margin-top:16px;border:1px solid #dfe5ec;overflow-x:auto}.dep table{width:100%;border-collapse:collapse;min-width:850px}.dep th,.dep td{padding:11px 9px;border-bottom:1px solid #e5eaf0;text-align:left;font-size:13px}.dep th{background:#f3f6f9;color:#526276}.dep small{color:#748194}.dep .money{font-weight:700;white-space:nowrap}.dep .balance{color:#9b6714}.dep .done{color:#26734d}.dep form{display:flex;gap:6px;flex-wrap:wrap;min-width:260px}.dep input,.dep select{padding:8px;border:1px solid #ccd5df;border-radius:4px;max-width:130px}.dep button,.dep .back{background:#d9a441;color:#172536;border:0;border-radius:4px;padding:9px 12px;font-weight:700;cursor:pointer;text-decoration:none}.dep .back{display:inline-block;background:#fff;color:#172536;margin-top:12px}.dep .alert{padding:12px;background:#fff1dc;color:#85540e;margin-top:14px}.dep .success{padding:12px;background:#e6f5eb;color:#236b43;margin-top:14px}.dep .muted{font-size:12px;color:#6e7b8b;line-height:1.5}.dep .actions{display:grid;gap:7px}.dep .actions form{min-width:290px}.dep .actions input[name=reason]{max-width:170px;width:170px}
 @media(max-width:650px){.dep{margin:12px auto}.dep-head{padding:18px}.dep-card{padding:12px}}
 </style></head><body><main class="dep">
-<header class="dep-head"><img class="brand-logo" style="width:225px;max-width:100%;margin-bottom:12px" src="assets/alberti-logo.svg" alt="PREMIUM RENT ALBERTI"><h1>DEPOZITAT E KLIENTËVE</h1><p>Regjistro kthimin e depozitës ose shumën e mbajtur për dëme dhe shpenzime.</p><a class="back" href="index.php?admin=1">← Kthehu në panel</a></header>
+<header class="dep-head"><img class="brand-logo" style="width:225px;max-width:100%;margin-bottom:12px" src="assets/alberti-logo.svg" alt="PREMIUM RENT ALBERTI"><h1>DEPOZITAT E KLIENTËVE</h1><p>Regjistro pranimin, kthimin ose mbajtjen e depozitës për dëme dhe shpenzime.</p><a class="back" href="index.php?admin=1">← Kthehu në panel</a></header>
 <?php if($error):?><div class="alert"><?=h($error)?></div><?php endif;?>
 <?php if($success):?><div class="success"><?=h($success)?></div><?php endif;?>
-<section class="dep-card"><p class="muted">Depozita fillestare merret nga kontrata. Kthimet dhe mbajtjet regjistrohen këtu dhe nuk ndryshojnë pagesat e qirasë. Shuma e mbajtur kërkon arsye. Çdo veprim ruhet me datë dhe administrator.</p>
+<section class="dep-card"><p class="muted">Depozita fillestare merret nga kontrata. Regjistro pranimin real, kthimet dhe mbajtjet; këto nuk ndryshojnë pagesat e qirasë. Shuma e mbajtur kërkon arsye. Çdo veprim ruhet me datë dhe administrator.</p>
 <table><thead><tr><th>Rezervimi</th><th>Klienti</th><th>Vetura</th><th>Depozita</th><th>Kthyer</th><th>Mbajtur</th><th>Mbetja</th><th>Regjistro veprim</th></tr></thead><tbody>
 <?php foreach($rows as $r):
 $received=(float)$r['ledger_received']>0?(float)$r['ledger_received']:(float)$r['declared_deposit'];
@@ -105,7 +112,9 @@ $balance=max(0,$received-(float)$r['returned']-(float)$r['retained']);?>
 <td><?=h($r['vehicle']??'—')?><br><small><?=h($r['plate_number']??'')?></small></td>
 <td class="money">€<?=number_format($received,2)?></td><td>€<?=number_format((float)$r['returned'],2)?></td><td>€<?=number_format((float)$r['retained'],2)?></td>
 <td class="money <?= $balance>0.001?'balance':'done' ?>">€<?=number_format($balance,2)?></td>
-<td><div class="actions"><?php if($balance>0.001):?>
+<td><div class="actions"><?php if((float)$r['ledger_received']+0.001 < (float)$r['declared_deposit']):?>
+<form method="post"><input type="hidden" name="csrf" value="<?=h($_SESSION['csrf'])?>"><input type="hidden" name="booking_id" value="<?=h($r['booking_id'])?>"><input type="hidden" name="transaction_type" value="received"><input type="number" name="amount" min="0.01" max="<?=h(number_format(max(0,(float)$r['declared_deposit']-(float)$r['ledger_received']),2,'.',''))?>" step=".01" placeholder="Prano €" required><select name="method"><option>Cash</option><option>Bankë</option><option>POS</option></select><button>Regjistro pranimin</button></form>
+<?php endif;?><?php if($balance>0.001):?>
 <form method="post"><input type="hidden" name="csrf" value="<?=h($_SESSION['csrf'])?>"><input type="hidden" name="booking_id" value="<?=h($r['booking_id'])?>"><input type="hidden" name="transaction_type" value="returned"><input type="number" name="amount" min="0.01" max="<?=h(number_format($balance,2,'.',''))?>" step=".01" placeholder="Shuma €" required><select name="method"><option>Cash</option><option>Bankë</option><option>POS</option></select><button>Kthe depozitën</button></form>
 <form method="post"><input type="hidden" name="csrf" value="<?=h($_SESSION['csrf'])?>"><input type="hidden" name="booking_id" value="<?=h($r['booking_id'])?>"><input type="hidden" name="transaction_type" value="retained"><input type="number" name="amount" min="0.01" max="<?=h(number_format($balance,2,'.',''))?>" step=".01" placeholder="Shuma €" required><input name="reason" placeholder="Arsyeja e mbajtjes" required><button>Mbaj shumën</button></form>
 <?php else:?><small class="done">Depozita u mbyll</small><?php endif;?></div></td></tr>
