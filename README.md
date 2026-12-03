@@ -13,7 +13,7 @@ Platformë fillestare PHP/MySQL për cPanel. Gjuha: shqip. Monedha: EUR.
 3. Ngarko skedarët e repos në public_html ose dosjen e domenit.
 4. Hape https://rentacar-alberti.com/setup.php. Host zakonisht localhost. Plotëso databazën dhe krijo fjalëkalim unik administratori (minimum 12 karaktere).
 5. Hyr në panel me /index.php?admin=1.
-6. Hape /upgrade.php një herë për të krijuar tabelat shtesë (klientë, punëtorë, blacklist, servis, shpenzime, ditëlindje).
+6. Hape /upgrade.php një herë për të krijuar tabelat shtesë (klientë, punëtorë, blacklist, servis, shpenzime, ditëlindje dhe katalogu i shërbimeve shtesë).
 7. FSHI setup.php dhe upgrade.php nga serveri menjëherë pas instalimit.
 8. Shto veturat në panel dhe plotëso klientët/modulet te manage.php. Te Rezervimet → Kontrata / Autorizimi → Plotëso / Ndrysho të dhënat, ruaji të dhënat shtesë dhe pastaj shtyp Printo / Ruaj PDF.
 9. Aktivizo HTTPS dhe bëj testim me të dhëna prove përpara përdorimit real.
@@ -21,6 +21,7 @@ Platformë fillestare PHP/MySQL për cPanel. Gjuha: shqip. Monedha: EUR.
 ## Funksionet e implementuara
 - Faqe publike responsive dhe katalog i veturave.
 - Kërkesë rezervimi online me validim datash, kontroll të mbivendosjes për veturën dhe kontroll bazë të blacklist sipas numrit të telefonit. Rezervimi është pending deri në miratim.
+- Katalog i shërbimeve shtesë: karton i gjelbër, karrige fëmijësh, shofer i dytë, dërgim/marrje, Wi-Fi, zinxhirë bore, bagazh kulmi, kilometra shtesë dhe pastrim special. Çmimet/lloji i tarifimit menaxhohen nga administratori; klienti mund t'i zgjedhë në formularin e rezervimit. Çmimet e zgjedhura ruhen si snapshot dhe shfaqen në kontratë.
 - Panel administratori: vetura, rezervime, status, pagesa.
 - Klientë: regjistrim me datëlindje dhe pëlqim WhatsApp.
 - Regjistër paralajmërimesh/blacklist.
@@ -44,7 +45,7 @@ Platformë fillestare PHP/MySQL për cPanel. Gjuha: shqip. Monedha: EUR.
 - Moduli i punëtorëve aktualisht regjistron llogaritë, por autentikimi dhe autorizimi sipas roleve nuk është lidhur me hyrjen. Mos ua jep punëtorëve qasje në panel deri në implementimin e roleve.
 - Blacklist është sinjal për kontroll manual; nuk bllokon rezervimin e administratorit dhe nuk duhet të përdoret si vendim automatik pa verifikim të drejtë e dokumentim.
 - Formulari i kontratës ruan të dhënat shtesë për çdo rezervim dhe plotëson automatikisht fushat që gjenden në rezervim/profil klienti. Të dhënat që mungojnë (p.sh. numri personal, patenta, VIN/targat, kilometrat, derivatet dhe inspektimi real) duhet të futen e të verifikohen nga punëtori para nënshkrimit; sistemi nuk i hamendëson.
-- Ende duhen zhvilluar: procesi i plotë i kthimit/mbylljes së qirasë, fotografitë e gjendjes së veturës, nënshkrimi elektronik, njoftimet WhatsApp për konfirmim/kujtesë, hyrja reale e punëtorëve me role dhe raportet kontabël të certifikuara.
+- Ende duhen zhvilluar dhe testuar: kalendari vizual i flotës, procesi i plotë i kthimit/mbylljes së qirasë, fotografitë e gjendjes së veturës, nënshkrimi elektronik, njoftimet WhatsApp për konfirmim/kujtesë, hyrja reale e punëtorëve me role dhe raportet kontabël të certifikuara.
 - Kontrolli i disponueshmërisë është kontroll fillestar në aplikacion; për përdorim me shumë staf/konkurrencë kërkohet transaksion/locking në DB dhe testim.
 - Kontrata është model bazë. Duhet shqyrtuar nga juristi dhe plotësuar me kushtet e biznesit, sigurimin, depozitën, kilometrat, dëmet, shoferët shtesë dhe udhëtimet jashtë vendit.
 - Backup-i SQL përmban të dhëna personale; ruaje lokalisht në mënyrë të sigurt dhe mos e lër publikisht të shpërndarë. Faqja e backup-it kërkon sesion administratori.
@@ -55,3 +56,10 @@ Platformë fillestare PHP/MySQL për cPanel. Gjuha: shqip. Monedha: EUR.
 - Nr. biznesit: 810132225
 - 044 548 111 / 049 424 111 / 043 543 145
 - WhatsApp Business: +383 49 424 111
+
+## Shërbimet shtesë (versioni i ri)
+- Pas përditësimit në GitHub, ngarko skedarët e ndryshuar në cPanel dhe hyr si administrator.
+- Hape /upgrade.php vetëm pasi të kesh bërë backup. Kjo krijon extras_catalog dhe booking_extras dhe fut shërbimet fillestare vetëm nëse nuk ekzistojnë.
+- Te Menaxhimi → Shërbime shtesë mund të ndryshosh çmimet, përshkrimin, llogaritjen për ditë/për rezervim dhe aktivizimin.
+- Çmimet fillestare jashtë kartonit të gjelbër janë 0.00 që administratori t'i vendosë sipas politikës së biznesit para se shërbimi të shfaqet si me pagesë. Çmimi 5 € për kartonin e gjelbër është vetëm vlerë fillestare dhe duhet verifikuar sipas mbulimit/afatit të sigurimit.
+- Rezervimet e vjetra nuk ndryshojnë kur ndryshon katalogu; emri dhe çmimi i shërbimit ruhen te rezervimi.
