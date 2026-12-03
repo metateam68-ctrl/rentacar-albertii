@@ -1,0 +1,32 @@
+<?php
+declare(strict_types=1);
+session_start();
+require __DIR__.'/config.local.php';
+$pdo=new PDO('mysql:host='.DB_HOST.';dbname='.DB_NAME.';charset=utf8mb4',DB_USER,DB_PASS,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
+function h($v):string{return htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');}
+$booking=null;$error='';$bookingNo=trim((string)($_POST['booking_no']??''));$phone=preg_replace('/\s+/','',trim((string)($_POST['phone']??'')));
+if($_SERVER['REQUEST_METHOD']==='POST'){
+ if(!hash_equals($_SESSION['booking_lookup_csrf']??'',$_POST['csrf']??'')){$error='Sesioni skadoi. Rifresko faqen dhe provo përsëri.';}
+ elseif(!ctype_digit($bookingNo)|| (int)$bookingNo<1 || $phone===''){$error='Shkruaj numrin e rezervimit dhe telefonin e përdorur gjatë rezervimit.';}
+ else{
+  $q=$pdo->prepare("SELECT b.id,b.customer_name,b.phone,b.start_date,b.end_date,b.status,v.name vehicle,v.plate_number FROM bookings b LEFT JOIN vehicles v ON v.id=b.vehicle_id WHERE b.id=? AND REPLACE(REPLACE(REPLACE(b.phone,' ',''),'-',''),'+','')=REPLACE(REPLACE(REPLACE(?,' ',''),'-',''),'+','') LIMIT 1");
+  $q->execute([(int)$bookingNo,$phone]);$booking=$q->fetch()?:null;
+  if($booking){
+   $p=$pdo->prepare('SELECT COALESCE(SUM(amount),0) FROM payments WHERE booking_id=?');$p->execute([$booking['id']]);$booking['paid']=(float)$p->fetchColumn();
+   $d=$pdo->prepare('SELECT agreed_daily_price,extras FROM booking_details WHERE booking_id=?');$d->execute([$booking['id']]);$detail=$d->fetch()?:[];
+   $days=max(1,(int)((strtotime($booking['end_date'])-strtotime($booking['start_date']))/86400));
+   $daily=(float)($detail['agreed_daily_price']??0);
+   if($daily<=0){$v=$pdo->prepare('SELECT daily_price FROM vehicles WHERE id=(SELECT vehicle_id FROM bookings WHERE id=?)');$v->execute([$booking['id']]);$daily=(float)$v->fetchColumn();}
+   $ex=$pdo->prepare('SELECT COALESCE(SUM(line_total),0) FROM booking_extras WHERE booking_id=?');$ex->execute([$booking['id']]);
+   $booking['total']=$days*$daily+(float)($detail['extras']??0)+(float)$ex->fetchColumn();
+   $booking['balance']=max(0,$booking['total']-$booking['paid']);
+  }else{$error='Nuk u gjet rezervim me këto të dhëna. Kontrollo numrin dhe telefonin.';}
+ }
+}
+$_SESSION['booking_lookup_csrf']??=bin2hex(random_bytes(32));
+$labels=['pending'=>'Në pritje të konfirmimit','confirmed'=>'E konfirmuar','ready'=>'Gati për marrje','active'=>'Në përdorim','return_inspection'=>'Në kontroll të kthimit','completed'=>'E përfunduar','cancelled'=>'E anuluar'];
+?><!doctype html><html lang="sq"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kontrollo rezervimin – ALBERTI</title><style>
+*{box-sizing:border-box}body{margin:0;background:#eef2f6;color:#172b42;font:15px Arial,sans-serif}.wrap{max-width:760px;margin:35px auto;padding:0 16px}.card{background:white;border:1px solid #dfe5ec;border-radius:14px;padding:25px;margin-bottom:16px;box-shadow:0 8px 25px #14263c0c}.hero{background:#14263c;color:#fff;border-bottom:5px solid #d9a441}.logo{width:230px;max-width:100%;margin-bottom:15px}.hero p{color:#dce4ed}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.grid label{font-weight:bold;font-size:13px}.grid input{width:100%;padding:13px;border:1px solid #cbd5df;border-radius:8px;margin-top:6px;font-size:16px}.btn{display:inline-block;background:#d9a441;color:#172536;border:0;border-radius:8px;padding:13px 18px;font-weight:bold;text-decoration:none;cursor:pointer}.error{background:#fff0ed;color:#a32e20;padding:12px;border-radius:8px}.status{display:inline-block;background:#e8f2fb;color:#17466e;padding:8px 12px;border-radius:20px;font-weight:bold}.facts{display:grid;grid-template-columns:1fr 1fr;gap:10px}.fact{background:#f6f8fa;border-radius:8px;padding:13px}.fact small{display:block;color:#6c7886;margin-bottom:5px}.fact b{font-size:16px}.money{font-size:24px;color:#173c60;font-weight:bold}.muted{color:#697789;font-size:12px}footer{text-align:center;color:#758194;font-size:12px;margin:22px}@media(max-width:560px){.grid,.facts{grid-template-columns:1fr}.card{padding:18px}.wrap{margin:15px auto}}
+</style></head><body><main class="wrap"><section class="card hero"><img class="logo" src="https://raw.githubusercontent.com/metateam68-ctrl/rentacar-albertii/main/assets/alberti-logo.svg" alt="PREMIUM RENT ALBERTI"><h1>Kontrollo rezervimin tënd</h1><p>Shiko statusin, datat dhe pagesën e rezervimit në çdo kohë.</p><a class="btn" style="background:white;color:#172b42" href="index.php">← Faqja kryesore</a></section>
+<section class="card"><h2>Gjej rezervimin</h2><p class="muted">Përdor numrin e rezervimit dhe të njëjtin telefon që ke dhënë gjatë rezervimit.</p><?php if($error):?><p class="error"><?=h($error)?></p><?php endif;?><form method="post"><input type="hidden" name="csrf" value="<?=h($_SESSION['booking_lookup_csrf'])?>"><div class="grid"><label>Numri i rezervimit<input name="booking_no" inputmode="numeric" value="<?=h($bookingNo)?>" placeholder="p.sh. 25" required></label><label>Numri i telefonit<input name="phone" type="tel" value="<?=h($phone)?>" placeholder="+383..." required></label></div><p><button class="btn" type="submit">Kontrollo rezervimin</button></p></form></section>
+<?php if($booking):?><section class="card"><h2>Rezervimi #<?=h($booking['id'])?></h2><p><span class="status"><?=h($labels[$booking['status']]??$booking['status'])?></span></p><div class="facts"><div class="fact"><small>Klienti</small><b><?=h($booking['customer_name'])?></b></div><div class="fact"><small>Vetura</small><b><?=h($booking['vehicle']??'Në konfirmim')?></b></div><div class="fact"><small>Marrja</small><b><?=h(date('d.m.Y',strtotime($booking['start_date'])))?></b></div><div class="fact"><small>Kthimi</small><b><?=h(date('d.m.Y',strtotime($booking['end_date'])))?></b></div><div class="fact"><small>Pagesa e regjistruar</small><b>€<?=number_format($booking['paid'],2)?></b></div><div class="fact"><small>Gjithsej e llogaritur</small><b>€<?=number_format($booking['total'],2)?></b></div></div><div class="fact" style="margin-top:12px"><small>Pagesa e mbetur sipas sistemit</small><div class="money">€<?=number_format($booking['balance'],2)?></div></div><p class="muted">Kjo faqe shfaq vetëm të dhëna për informim. Për ndryshime, anulime ose konfirmim përfundimtar, kontakto RENT A CAR ALBERTI.</p></section><?php endif;?><footer>RENT A CAR ALBERTI SH.P.K. · Xerxë – Rahovec · +383 49 424 111</footer></main></body></html>
