@@ -63,3 +63,9 @@ Platformë fillestare PHP/MySQL për cPanel. Gjuha: shqip. Monedha: EUR.
 - Te Menaxhimi → Shërbime shtesë mund të ndryshosh çmimet, përshkrimin, llogaritjen për ditë/për rezervim dhe aktivizimin.
 - Çmimet fillestare jashtë kartonit të gjelbër janë 0.00 që administratori t'i vendosë sipas politikës së biznesit para se shërbimi të shfaqet si me pagesë. Çmimi 5 € për kartonin e gjelbër është vetëm vlerë fillestare dhe duhet verifikuar sipas mbulimit/afatit të sigurimit.
 - Rezervimet e vjetra nuk ndryshojnë kur ndryshon katalogu; emri dhe çmimi i shërbimit ruhen te rezervimi.
+
+## Arkitektura dhe plani i zgjerimit
+- [Arkitektura teknike për 30–50 vetura dhe 2–3 degë](docs/ARCHITECTURE.md)
+- [Plani i zhvillimit me faza](docs/ROADMAP.md)
+
+Këto dokumente përshkruajnë objektivin dhe punët e ardhshme; nuk janë pretendim se modulet e ardhshme janë tashmë aktive.
