@@ -14,7 +14,7 @@ function alberti_audit_init(PDO $pdo): void {
 function alberti_audit(PDO $pdo, string $action, string $details=''): void {
     try {
         $stmt=$pdo->prepare('INSERT INTO audit_log(admin_id,action,details) VALUES(?,?,?)');
-        $stmt->execute([isset($_SESSION['admin_id'])?(int)$_SESSION['admin_id']:null,mb_substr($action,0,120),mb_substr($details,0,1500)]);
+        $stmt->execute([isset($_SESSION['admin_id'])?(int)$_SESSION['admin_id']:null,substr($action,0,120),substr($details,0,1500)]);
     } catch (Throwable $e) {
         error_log('ALBERTI audit log: '.$e->getMessage());
     }
