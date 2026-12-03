@@ -69,3 +69,11 @@ Platformë fillestare PHP/MySQL për cPanel. Gjuha: shqip. Monedha: EUR.
 - [Plani i zhvillimit me faza](docs/ROADMAP.md)
 
 Këto dokumente përshkruajnë objektivin dhe punët e ardhshme; nuk janë pretendim se modulet e ardhshme janë tashmë aktive.
+
+
+## Themelet Enterprise për 30–50 vetura dhe 2–3 degë
+- Dokumenti i fushës dhe statusit: [docs/ENTERPRISE_SCOPE.md](docs/ENTERPRISE_SCOPE.md).
+- Migrimi i skemës: `enterprise_upgrade.php` krijon degën fillestare XERXE, lidh të dhënat ekzistuese me të dhe përgatit tabelat për leje sipas degës, transferime, histori statusesh, depozita, bllokime, inspektime, dokumente dhe radhë njoftimesh.
+- Para ekzekutimit: bëj backup të plotë të databazës dhe skedarëve. Ngarko skedarin, hyr si administrator, hape `/enterprise_upgrade.php` një herë, kontrollo mesazhin e suksesit dhe fshije skedarin nga serveri.
+- Ky migrim është vetëm themel databaze. Nuk aktivizon vetvetiu hyrjen e punëtorëve, lejet, filtrimin e degëve në ekranet ekzistuese, kalendarin, procesverbalet me foto, pagesat e depozitave apo njoftimet e plota. Mos e hap degën e dytë në operim derisa këto module të jenë implementuar dhe testuar.
+- GPS mbetet jashtë fazës aktuale. Arkitektura është modular-monolith PHP/MySQL dhe e përshtatshme për cPanel.
