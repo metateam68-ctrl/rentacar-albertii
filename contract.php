@@ -7,7 +7,7 @@ $pdo=new PDO('mysql:host='.DB_HOST.';dbname='.DB_NAME.';charset=utf8mb4',DB_USER
 function h($v): string { return htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8'); }
 function money($v): string { return number_format((float)$v,2,'.',''); }
 $id=(int)($_GET['id']??0);
-$q=$pdo->prepare('SELECT b.*,v.name AS vehicle,v.daily_price FROM bookings b LEFT JOIN vehicles v ON v.id=b.vehicle_id WHERE b.id=?');
+$q=$pdo->prepare('SELECT b.*,v.name AS vehicle,v.daily_price,v.plate_number AS vehicle_plate,v.model_year AS fleet_year,v.vin AS fleet_vin,v.color AS fleet_color,v.fuel AS fleet_fuel,v.transmission AS fleet_transmission,v.registration_expiry AS fleet_registration_expiry FROM bookings b LEFT JOIN vehicles v ON v.id=b.vehicle_id WHERE b.id=?');
 $q->execute([$id]); $b=$q->fetch();
 if(!$b){http_response_code(404);exit('Rezervimi nuk u gjet.');}
 $pdo->exec("CREATE TABLE IF NOT EXISTS booking_details (
@@ -79,10 +79,10 @@ foreach($groups as $heading=>$items){echo '<h3>'.h($heading).'</h3><div class="f
 <div class="field"><span>Shoferi shtesë:</span><b><?=val($d,'extra_driver')?></b></div><div class="field"><span>Patenta shtesë / skadimi:</span><b><?=val($d,'extra_driver_licence')?> / <?=val($d,'extra_driver_expiry')?></b></div>
 </div>
 <div class="section-title">2. TË DHËNAT E AUTOMJETIT ME QIRA</div><div class="grid">
-<div class="field"><span>Marka dhe modeli:</span><b><?=h($b['vehicle']??'')?></b></div><div class="field"><span>Targat:</span><b>________________</b></div>
-<div class="field"><span>Viti:</span><b><?=val($d,'vehicle_year')?></b></div><div class="field"><span>Nr. shasisë (VIN):</span><b><?=val($d,'vin')?></b></div>
-<div class="field"><span>Ngjyra:</span><b><?=val($d,'vehicle_color')?></b></div><div class="field"><span>Karburanti / marshi:</span><b><?=val($d,'vehicle_fuel')?> / <?=val($d,'vehicle_transmission')?></b></div>
-<div class="field"><span>Regjistrimi deri më:</span><b><?=val($d,'registration_expiry')?></b></div><div class="field"><span>Karton i gjelbër / sigurim:</span><b><?=val($d,'green_card')?></b></div>
+<div class="field"><span>Marka dhe modeli:</span><b><?=h($b['vehicle']??'')?></b></div><div class="field"><span>Targat:</span><b><?=val($d,'plate_number',$b['vehicle_plate']??'________________')?></b></div>
+<div class="field"><span>Viti:</span><b><?=val($d,'vehicle_year',$b['fleet_year']??'')?></b></div><div class="field"><span>Nr. shasisë (VIN):</span><b><?=val($d,'vin',$b['fleet_vin']??'')?></b></div>
+<div class="field"><span>Ngjyra:</span><b><?=val($d,'vehicle_color',$b['fleet_color']??'')?></b></div><div class="field"><span>Karburanti / marshi:</span><b><?=val($d,'vehicle_fuel',$b['fleet_fuel']??'')?> / <?=val($d,'vehicle_transmission',$b['fleet_transmission']??'')?></b></div>
+<div class="field"><span>Regjistrimi deri më:</span><b><?=val($d,'registration_expiry',$b['fleet_registration_expiry']??'')?></b></div><div class="field"><span>Karton i gjelbër / sigurim:</span><b><?=val($d,'green_card')?></b></div>
 <div class="field"><span>Pajisjet e dorëzuara:</span><b><?=val($d,'equipment')?></b></div><div class="field"><span>Dalja jashtë shtetit:</span><b><?=val($d,'cross_border')?> <?=val($d,'allowed_countries')?></b></div>
 <div class="field"><span>Limiti i kilometrave:</span><b><?=val($d,'km_limit')?></b></div><div class="field"><span>Çmimi ditor:</span><b><?=money($daily)?> €</b></div>
 </div>
