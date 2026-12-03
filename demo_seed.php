@@ -31,7 +31,7 @@ try {
   $customerIds=[];
   $findC=$pdo->prepare('SELECT id FROM customers WHERE full_name=? LIMIT 1');
   $addC=$pdo->prepare('INSERT INTO customers(full_name,phone,email,personal_id,birth_date,address,whatsapp_opt_in,notes) VALUES(?,?,?,?,?,?,0,?)');
-  foreach($names as $i=>$name){$demoName='DEMO · '.$name;$findC->execute([$demoName]);$id=$findC->fetchColumn();if(!$id){$phone='+38349000'.str_pad((string)(101+$i),3,'0',STR_PAD_LEFT);$addC->execute([$demoName,$phone,'demo'.($i+1).'@example.test','DEMO-'.str_pad((string)($i+1),4,'0',STR_PAD_LEFT),date('Y-m-d',strtotime('-'.(25+$i%18).' years')),'DEMO · Kosovë',0,'Të dhëna fiktive vetëm për demonstrim.']);$id=$pdo->lastInsertId();}$customerIds[]=(int)$id;}
+  foreach($names as $i=>$name){$demoName='DEMO · '.$name;$findC->execute([$demoName]);$id=$findC->fetchColumn();if(!$id){$phone='+38349000'.str_pad((string)(101+$i),3,'0',STR_PAD_LEFT);$addC->execute([$demoName,$phone,'demo'.($i+1).'@example.test','DEMO-'.str_pad((string)($i+1),4,'0',STR_PAD_LEFT),date('Y-m-d',strtotime('-'.(25+$i%18).' years')),'DEMO · Kosovë','Të dhëna fiktive vetëm për demonstrim.']);$id=$pdo->lastInsertId();}$customerIds[]=(int)$id;}
   $addB=$pdo->prepare("INSERT INTO bookings(customer_name,phone,email,vehicle_id,start_date,end_date,message,status,created_at) VALUES(?,?,?,?,?,?,? ,?,NOW())");
   $addP=$pdo->prepare('INSERT INTO payments(booking_id,amount,method,note,paid_at) VALUES(?,?,?,?,?)');
   for($i=0;$i<20;$i++){
