@@ -5,6 +5,8 @@ $configFile = __DIR__ . '/config.local.php';
 if (!file_exists($configFile)) { header('Location: setup.php'); exit; }
 require $configFile;
 $pdo = new PDO('mysql:host='.DB_HOST.';dbname='.DB_NAME.';charset=utf8mb4', DB_USER, DB_PASS, [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
+require_once __DIR__.'/audit_helper.php';
+alberti_audit_init($pdo);
 // Create the small supporting tables required by the public booking form on fresh demo installs.
 $pdo->exec("CREATE TABLE IF NOT EXISTS customers (id INT AUTO_INCREMENT PRIMARY KEY, full_name VARCHAR(160) NOT NULL, phone VARCHAR(40) NOT NULL, email VARCHAR(190), personal_id VARCHAR(80), birth_date DATE, address TEXT, whatsapp_opt_in TINYINT(1) NOT NULL DEFAULT 0, notes TEXT, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, INDEX(phone), INDEX(birth_date))");
 $pdo->exec("CREATE TABLE IF NOT EXISTS blacklist (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(160) DEFAULT '', phone VARCHAR(40) NOT NULL DEFAULT '', reason TEXT, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
@@ -16,8 +18,8 @@ function csrf(): string { if(empty($_SESSION['csrf'])) $_SESSION['csrf']=bin2hex
 function check_csrf(): void { if(!hash_equals($_SESSION['csrf']??'', $_POST['csrf']??'')) { http_response_code(403); exit('Kërkesë e pavlefshme. Rifresko faqen.'); } }
 function go(string $q=''): never { header('Location: index.php'.$q); exit; }
 $action=$_POST['action']??'';
-if($action==='login'){ check_csrf(); $s=$pdo->prepare('SELECT id,password_hash FROM admins WHERE username=?'); $s->execute([trim($_POST['username']??'')]); $a=$s->fetch(); if($a && password_verify($_POST['password']??'', $a['password_hash'])) { session_regenerate_id(true); $_SESSION['admin_id']=$a['id']; go('?admin=1'); } $error='Të dhënat e hyrjes nuk janë të sakta.'; }
-if($action==='logout'){ check_csrf(); $_SESSION=[]; session_destroy(); go(); }
+if($action==='login'){ check_csrf(); $s=$pdo->prepare('SELECT id,password_hash FROM admins WHERE username=?'); $s->execute([trim($_POST['username']??'')]); $a=$s->fetch(); if($a && password_verify($_POST['password']??'', $a['password_hash'])) { session_regenerate_id(true); $_SESSION['admin_id']=$a['id']; alberti_audit($pdo,'Hyrje në administrim','Administratori u kyç.'); go('?admin=1'); } $error='Të dhënat e hyrjes nuk janë të sakta.'; }
+if($action==='logout'){ check_csrf(); if(logged()) alberti_audit($pdo,'Dalje nga administrimi','Administratori u çkyç.'); $_SESSION=[]; session_destroy(); go(); }
 if($action==='booking'){
  check_csrf();$name=trim($_POST['name']??'');$phone=trim($_POST['phone']??'');$vehicle=(int)($_POST['vehicle_id']??0);$start=$_POST['start_date']??'';$end=$_POST['end_date']??'';
  if(!$name||!$phone||!$vehicle||!$start||!$end||$end<=$start){$error='Kontrollo të dhënat dhe datat e rezervimit.';}
@@ -59,8 +61,8 @@ if($action==='save_vehicle' && logged()){
  go('?admin=vehicles');
 }
 if($action==='delete_vehicle' && logged()){check_csrf();$id=(int)$_POST['id'];$check=$pdo->prepare('SELECT COUNT(*) FROM bookings WHERE vehicle_id=?');$check->execute([$id]);if((int)$check->fetchColumn()>0){http_response_code(409);exit('Kjo veturë ka rezervime të lidhura. Çaktivizoje në vend që ta fshish.');}$pdo->prepare('DELETE FROM vehicles WHERE id=?')->execute([$id]);go('?admin=vehicles');}
-if($action==='booking_status' && logged()){check_csrf();$pdo->prepare('UPDATE bookings SET status=? WHERE id=?')->execute([$_POST['status'],(int)$_POST['id']]);go('?admin=bookings');}
-if($action==='save_payment' && logged()){check_csrf();$pdo->prepare('INSERT INTO payments(booking_id,amount,method,note,paid_at) VALUES(?,?,?,?,NOW())')->execute([(int)$_POST['booking_id'],(float)$_POST['amount'],trim($_POST['method']),trim($_POST['note']??'')]);go('?admin=payments');}
+if($action==='booking_status' && logged()){check_csrf();$pdo->prepare('UPDATE bookings SET status=? WHERE id=?')->execute([$_POST['status'],(int)$_POST['id']]);alberti_audit($pdo,'Ndryshim statusi rezervimi','Rezervimi #'.(int)$_POST['id'].' → '.trim((string)$_POST['status']));go('?admin=bookings');}
+if($action==='save_payment' && logged()){check_csrf();$pdo->prepare('INSERT INTO payments(booking_id,amount,method,note,paid_at) VALUES(?,?,?,?,NOW())')->execute([(int)$_POST['booking_id'],(float)$_POST['amount'],trim($_POST['method']),trim($_POST['note']??'')]);alberti_audit($pdo,'Regjistrim pagese','Rezervimi #'.(int)$_POST['booking_id'].' · €'.number_format((float)$_POST['amount'],2).' · '.trim((string)$_POST['method']));go('?admin=payments');}
 $admin=$_GET['admin']??'';
 $vehicles=$pdo->query('SELECT * FROM vehicles ORDER BY id DESC')->fetchAll();
 $extrasCatalog=$pdo->query('SELECT * FROM extras_catalog WHERE active=1 ORDER BY sort_order,name')->fetchAll();
