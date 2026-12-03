@@ -17,6 +17,23 @@ $ddl=[
 "CREATE TABLE IF NOT EXISTS booking_extras(id INT AUTO_INCREMENT PRIMARY KEY,booking_id INT NOT NULL,extra_id INT NULL,name_snapshot VARCHAR(120) NOT NULL,pricing_type VARCHAR(20) NOT NULL,unit_price DECIMAL(10,2) NOT NULL,quantity DECIMAL(10,2) NOT NULL DEFAULT 1,line_total DECIMAL(10,2) NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,INDEX(booking_id),FOREIGN KEY(booking_id) REFERENCES bookings(id) ON DELETE CASCADE,FOREIGN KEY(extra_id) REFERENCES extras_catalog(id) ON DELETE SET NULL)"
 ];
 foreach($ddl as $sql)$pdo->exec($sql);
+$vehicleColumns=[
+ 'plate_number'=>"VARCHAR(30) NULL",
+ 'model_year'=>"VARCHAR(4) NULL",
+ 'vin'=>"VARCHAR(80) NULL",
+ 'color'=>"VARCHAR(60) NULL",
+ 'registration_expiry'=>"DATE NULL",
+ 'engine'=>"VARCHAR(80) NULL",
+ 'seats'=>"TINYINT NULL",
+ 'mileage'=>"INT NULL",
+ 'description'=>"TEXT NULL"
+];
+foreach($vehicleColumns as $column=>$definition){
+ $check=$pdo->prepare("SHOW COLUMNS FROM vehicles LIKE ?");
+ $check->execute([$column]);
+ if(!$check->fetch())$pdo->exec("ALTER TABLE vehicles ADD COLUMN `$column` $definition");
+}
+
 $pdo->exec("INSERT IGNORE INTO settings(setting_key,setting_value) VALUES ('business_name','RENT A CAR ALBERTI SH.P.K.'),('currency','EUR')");
 $pdo->exec("INSERT IGNORE INTO extras_catalog(name,description,price,pricing_type,active,sort_order) VALUES
 ('Karton i gjelbër','Tarifë shërbimi; vlefshmëria dhe mbulimi konfirmohen veçmas',5.00,'per_booking',1,10),
