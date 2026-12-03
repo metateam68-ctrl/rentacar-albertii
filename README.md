@@ -15,7 +15,7 @@ Platformë fillestare PHP/MySQL për cPanel. Gjuha: shqip. Monedha: EUR.
 5. Hyr në panel me /index.php?admin=1.
 6. Hape /upgrade.php një herë për të krijuar tabelat shtesë (klientë, punëtorë, blacklist, servis, shpenzime, ditëlindje).
 7. FSHI setup.php dhe upgrade.php nga serveri menjëherë pas instalimit.
-8. Shto veturat në panel dhe plotëso klientët/modulet te manage.php.
+8. Shto veturat në panel dhe plotëso klientët/modulet te manage.php. Te Rezervimet → Kontrata / Autorizimi → Plotëso / Ndrysho të dhënat, ruaji të dhënat shtesë dhe pastaj shtyp Printo / Ruaj PDF.
 9. Aktivizo HTTPS dhe bëj testim me të dhëna prove përpara përdorimit real.
 
 ## Funksionet e implementuara
@@ -27,7 +27,7 @@ Platformë fillestare PHP/MySQL për cPanel. Gjuha: shqip. Monedha: EUR.
 - Regjistër punëtorësh (llogaritë ruhen me hash; hyrja me role nuk është aktivizuar ende).
 - Evidencë servisi, dëmesh, inspektimi, karburanti dhe shpenzimesh.
 - Përmbledhje e të hyrave/pagesave dhe shpenzimeve.
-- Kontratë/autorizim A4 e printueshme për rezervimin.
+- Kontratë/autorizim A4 e printueshme për rezervimin; para printimit hapet formulari për të dhënat e plota të klientit, shoferit shtesë, automjetit, marrjes/kthimit, pagesës, depozitës dhe kontrollit të dëmeve. Të dhënat ruhen të lidhura me rezervimin dhe ripërdoren kur hapet dokumenti përsëri.
 - Backup SQL për administratorin te export.php.
 - Helper për WhatsApp Cloud API dhe cron për urime ditëlindjeje me opt-in.
 
@@ -43,7 +43,8 @@ Platformë fillestare PHP/MySQL për cPanel. Gjuha: shqip. Monedha: EUR.
 - Nuk është testuar në hostimin real të klientit; nuk mund të garantohet instalimi pa parë versionin/konfigurimin e PHP dhe MySQL.
 - Moduli i punëtorëve aktualisht regjistron llogaritë, por autentikimi dhe autorizimi sipas roleve nuk është lidhur me hyrjen. Mos ua jep punëtorëve qasje në panel deri në implementimin e roleve.
 - Blacklist është sinjal për kontroll manual; nuk bllokon rezervimin e administratorit dhe nuk duhet të përdoret si vendim automatik pa verifikim të drejtë e dokumentim.
-- Nuk ka ende regjistër të plotë të dokumenteve të identitetit, depozitave, kthimeve, dëmeve të lidhura me kontratë, vonesave, njoftimeve WhatsApp të rezervimit, apo raporteve kontabël të certifikuara.
+- Formulari i kontratës ruan të dhënat shtesë për çdo rezervim dhe plotëson automatikisht fushat që gjenden në rezervim/profil klienti. Të dhënat që mungojnë (p.sh. numri personal, patenta, VIN/targat, kilometrat, derivatet dhe inspektimi real) duhet të futen e të verifikohen nga punëtori para nënshkrimit; sistemi nuk i hamendëson.
+- Ende duhen zhvilluar: procesi i plotë i kthimit/mbylljes së qirasë, fotografitë e gjendjes së veturës, nënshkrimi elektronik, njoftimet WhatsApp për konfirmim/kujtesë, hyrja reale e punëtorëve me role dhe raportet kontabël të certifikuara.
 - Kontrolli i disponueshmërisë është kontroll fillestar në aplikacion; për përdorim me shumë staf/konkurrencë kërkohet transaksion/locking në DB dhe testim.
 - Kontrata është model bazë. Duhet shqyrtuar nga juristi dhe plotësuar me kushtet e biznesit, sigurimin, depozitën, kilometrat, dëmet, shoferët shtesë dhe udhëtimet jashtë vendit.
 - Backup-i SQL përmban të dhëna personale; ruaje lokalisht në mënyrë të sigurt dhe mos e lër publikisht të shpërndarë. Faqja e backup-it kërkon sesion administratori.
