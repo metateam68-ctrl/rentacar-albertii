@@ -4,6 +4,7 @@ session_start();
 if (empty($_SESSION['admin_id'])) { http_response_code(403); exit('Vetëm stafi i autorizuar mund të vazhdojë.'); }
 require __DIR__.'/config.local.php';
 $pdo=new PDO('mysql:host='.DB_HOST.';dbname='.DB_NAME.';charset=utf8mb4',DB_USER,DB_PASS,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
+require_once __DIR__.'/audit_helper.php';alberti_audit_init($pdo);
 function h($v):string{return htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');}
 if(empty($_SESSION['csrf']))$_SESSION['csrf']=bin2hex(random_bytes(32));
 $successId=(int)($_GET['created']??0);$error='';
@@ -47,6 +48,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
   $detail=$pdo->prepare("INSERT INTO booking_details(booking_id,agreed_daily_price,personal_id,address,nationality,vehicle_year,vin,vehicle_color,vehicle_fuel,vehicle_transmission,registration_expiry,licence_no,licence_category,licence_expiry,pickup_time,return_time,pickup_location,return_location,cross_border,allowed_countries,paid,payment_method,deposit,deposit_method,representative,notes) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
   $detail->execute([$bookingId,$price,$customer['personal_id']??trim($_POST['personal_id']??''),$customer['address']??trim($_POST['address']??''),$customer['nationality']??trim($_POST['nationality']??''),$vehicle['model_year']??null,$vehicle['vin']??null,$vehicle['color']??null,$vehicle['fuel']??null,$vehicle['transmission']??null,$vehicle['registration_expiry']??null,trim($_POST['licence_no']??''),trim($_POST['licence_category']??''),($_POST['licence_expiry']??'')?:null,($_POST['pickup_time']??'')?:null,($_POST['return_time']??'')?:null,trim($_POST['pickup_location']??''),trim($_POST['return_location']??''),trim($_POST['cross_border']??'Jo'),trim($_POST['allowed_countries']??''),$paid,trim($_POST['payment_method']??'Cash'),$deposit,trim($_POST['deposit_method']??'Cash'),'RENT A CAR ALBERTI SH.P.K.',trim($_POST['notes']??'')]);
   if($paid>0)$pdo->prepare('INSERT INTO payments(booking_id,amount,method,note,paid_at) VALUES(?,?,?,?,NOW())')->execute([$bookingId,$paid,trim($_POST['payment_method']??'Cash'),'Pagesë fillestare nga Kontrata e Shpejtë']);
+  alberti_audit($pdo,'Krijim kontrate te shpejte','Rezervimi #'.$bookingId.' · Vetura #'.$vehicleId.' · '.$start.' deri '.$end.' · €'.number_format($price,2).'/ditë');
   $pdo->commit();header('Location: quick_contract.php?created='.$bookingId);exit;
  }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();$error=$e->getMessage();}
 }
