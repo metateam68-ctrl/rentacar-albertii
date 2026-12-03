@@ -107,3 +107,44 @@ body{background:var(--paper);color:var(--ink);font-family:Inter,"Segoe UI",Arial
 .status-tag.pending{background:#fff3dc;color:#a46d15}.status-tag.confirmed{background:#e5f5ed;color:#23815b}.status-tag.cancelled{background:#fceaea;color:#b54b4b}.status-tag.completed{background:#eaf0fb;color:#4d6fa2}
 @media(max-width:1100px){.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dash-panels{grid-template-columns:1fr}.dashboard-grid{margin-left:245px}}
 @media(max-width:760px){.admin{padding:18px 12px}.adminhead{padding:20px}.tabs{float:none;width:100%;flex-direction:row;overflow-x:auto;margin:15px 0;padding:8px}.tabs a{white-space:nowrap;padding:10px}.dashboard-grid{margin:0}.welcome-strip{align-items:flex-start;flex-direction:column}.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.kpi-card{min-height:130px;padding:13px}.kpi-card strong{font-size:23px}.schedule-panels{grid-template-columns:1fr}.dash-panel{padding:15px}}
+
+
+/* Alberti premium fleet dashboard refresh */
+:root{--navy:#111d2d;--navy2:#1d3149;--gold:#d9a441;--muted:#7d8a9b;--line:#e8edf3}
+body{background:#f3f6fa;color:#17263a}
+.top{background:#101b2b;box-shadow:0 4px 22px #0b172522}
+.logo{letter-spacing:1.2px}
+.admin{max-width:1600px;padding:30px 30px 70px}
+.adminhead{background:linear-gradient(115deg,#101b2b,#233d59);border:1px solid #314b67;box-shadow:0 14px 35px #15283d18;padding:26px 30px;border-radius:17px}
+.adminhead small{color:#e6b65c}
+.adminhead h1{font-size:29px;letter-spacing:-.7px}
+.adminhead .secondary{background:#ffffff18;border:1px solid #ffffff35}
+.tabs{float:left;width:228px;display:flex;flex-direction:column;gap:5px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px;margin:22px 24px 28px 0;box-shadow:0 8px 28px #17283d0a}
+.tabs a{padding:13px 14px;border-radius:10px;color:#58677a;font-size:13px;transition:.15s}
+.tabs a:first-child,.tabs a:hover{background:#fff4df;color:#98620f}
+.dashboard-grid{display:block;margin:22px 0 0 252px}
+.dash-main{display:block;min-width:0}
+.welcome-strip{padding:5px 2px 19px}
+.welcome-strip h2{font-size:30px;letter-spacing:-.9px}
+.welcome-strip p{font-size:13px}
+.dash-actions{display:flex;gap:9px;flex-wrap:wrap}
+.dash-primary,.dash-secondary{padding:13px 16px;border-radius:10px;font-size:12px;font-weight:800;text-decoration:none}
+.dash-primary{background:var(--gold);color:#182435;box-shadow:0 5px 14px #d9a44130}
+.dash-secondary{background:#fff;color:#43546a;border:1px solid #dfe6ee}
+.kpi-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.kpi-card{min-height:142px;border-radius:15px;padding:17px;border:1px solid #e6ebf1;box-shadow:0 5px 18px #17283d08}
+.kpi-card strong{font-size:26px}
+.kpi-icon{width:36px;height:36px;border-radius:11px}
+.kpi-icon.violet{background:#f0eafe;color:#7954ad}
+.dash-panel{border-radius:15px;border-color:#e5ebf2;box-shadow:0 6px 20px #17283d08;padding:21px}
+.panel-heading h3{font-size:16px;font-weight:800}
+.bar-chart{height:195px}
+.bar-track{width:38px;background:#f1f4f8}
+.bar-track i{background:linear-gradient(180deg,#f0c66f,#c58b27)}
+.schedule-row{padding:12px 2px}
+.date-chip{min-width:52px;padding:10px;border-radius:9px}
+.recent-table th{background:#f5f7fa}
+.status-tag{padding:6px 10px}
+@media(max-width:1200px){.kpi-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:900px){.tabs{float:none;width:100%;flex-direction:row;overflow-x:auto;margin:16px 0}.dashboard-grid{margin:0}.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.admin{padding:14px 10px 40px}.adminhead{padding:18px}.adminhead h1{font-size:23px}.welcome-strip h2{font-size:24px}.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi-card{min-height:125px}.dash-actions{width:100%}.dash-primary,.dash-secondary{flex:1;text-align:center}.dash-panel{padding:14px}}
