@@ -6,7 +6,6 @@ require __DIR__.'/config.local.php';
 $pdo=new PDO('mysql:host='.DB_HOST.';dbname='.DB_NAME.';charset=utf8mb4',DB_USER,DB_PASS,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
 require_once __DIR__.'/audit_helper.php';
 alberti_audit_init($pdo);
-alberti_audit($pdo,'Hapje e historikut','Administratori hapi historikun e veprimeve.');
 function h($v):string{return htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');}
 $from=(string)($_GET['from']??date('Y-m-01'));$to=(string)($_GET['to']??date('Y-m-d'));$action=trim((string)($_GET['action']??''));$admin=trim((string)($_GET['admin']??''));
 foreach(['from','to'] as $k){$v=$$k;if(!preg_match('/^\d{4}-\d{2}-\d{2}$/',$v))$$k=date('Y-m-d');}
