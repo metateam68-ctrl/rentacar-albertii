@@ -1,39 +1,56 @@
 # RENT A CAR ALBERTI SH.P.K.
 
-Aplikacion fillestar PHP/MySQL për menaxhimin e flotës dhe kërkesave të rezervimit.
+Platformë fillestare PHP/MySQL për cPanel. Gjuha: shqip. Monedha: EUR.
 
-## Mjedisi
-- PHP 8.1+ me PDO MySQL
-- MySQL/MariaDB
-- cPanel hosting me HTTPS
+## Kërkesat
+- PHP 8.1+ (PDO MySQL, cURL për WhatsApp, session).
+- MySQL/MariaDB, HTTPS aktiv, PHP memory/upload sipas nevojës.
+- cPanel me mundësi Cron Jobs për automatizimin e ditëlindjeve.
 
 ## Instalimi në cPanel
 1. Krijo databazën MySQL dhe përdoruesin te cPanel → MySQL Databases.
-2. Jep përdoruesit privilegjet ALL PRIVILEGES për databazën.
-3. Ngarko përmbajtjen e kësaj depoje në public_html (ose në nën-dosjen e domenit).
-4. Hape https://rentacar-alberti.com/setup.php dhe vendos hostin, emrin e databazës, përdoruesin dhe fjalëkalimin MySQL. Në cPanel hosti zakonisht është localhost; përdor emrat e plotë me prefiksin e llogarisë.
-5. Vendos emrin dhe një fjalëkalim unik të administratorit me së paku 12 karaktere.
-6. Pas instalimit, fshije setup.php nga serveri.
-7. Hyr te /index.php?admin=1, shto veturat dhe kontrollo rezervimet.
+2. Jep përdoruesit ALL PRIVILEGES mbi databazën. Mbaj shënim emrat e plotë me prefiksin cPanel.
+3. Ngarko skedarët e repos në public_html ose dosjen e domenit.
+4. Hape https://rentacar-alberti.com/setup.php. Host zakonisht localhost. Plotëso databazën dhe krijo fjalëkalim unik administratori (minimum 12 karaktere).
+5. Hyr në panel me /index.php?admin=1.
+6. Hape /upgrade.php një herë për të krijuar tabelat shtesë (klientë, punëtorë, blacklist, servis, shpenzime, ditëlindje).
+7. FSHI setup.php dhe upgrade.php nga serveri menjëherë pas instalimit.
+8. Shto veturat në panel dhe plotëso klientët/modulet te manage.php.
+9. Aktivizo HTTPS dhe bëj testim me të dhëna prove përpara përdorimit real.
 
-## Çfarë përfshihet aktualisht
-- Faqe publike shqip, responsive, me listën e veturave.
-- Formular për kërkesë rezervimi; kërkesat ruhen si në pritje, jo si rezervime të konfirmuara.
-- Panel hyrjeje administratori me fjalëkalim të hash-uar.
-- Shtim/fshirje veturash, ndryshim statusi të rezervimeve dhe regjistrim pagesash.
-- Gjenerim i kontratës/autorizimit A4 për printim ose ruajtje si PDF nga shfletuesi.
-- Mbrojtje bazë CSRF dhe kufizim i listimit të direktorive.
+## Funksionet e implementuara
+- Faqe publike responsive dhe katalog i veturave.
+- Kërkesë rezervimi online me validim datash, kontroll të mbivendosjes për veturën dhe kontroll bazë të blacklist sipas numrit të telefonit. Rezervimi është pending deri në miratim.
+- Panel administratori: vetura, rezervime, status, pagesa.
+- Klientë: regjistrim me datëlindje dhe pëlqim WhatsApp.
+- Regjistër paralajmërimesh/blacklist.
+- Regjistër punëtorësh (llogaritë ruhen me hash; hyrja me role nuk është aktivizuar ende).
+- Evidencë servisi, dëmesh, inspektimi, karburanti dhe shpenzimesh.
+- Përmbledhje e të hyrave/pagesave dhe shpenzimeve.
+- Kontratë/autorizim A4 e printueshme për rezervimin.
+- Backup SQL për administratorin te export.php.
+- Helper për WhatsApp Cloud API dhe cron për urime ditëlindjeje me opt-in.
+
+## WhatsApp dhe ditëlindjet
+1. Duhet llogari Meta WhatsApp Business Platform, Phone Number ID, access token i vlefshëm dhe template i aprovuar nga Meta.
+2. Shto në config.local.php në SERVER (jo në GitHub) konstantet WA_ACCESS_TOKEN, WA_PHONE_NUMBER_ID, WA_TEMPLATE_LANGUAGE dhe WA_BIRTHDAY_TEMPLATE. Shih config.example.php për emrat e fushave; mos e ngarko kurrë tokenin real në repo.
+3. Template i ditëlindjes duhet të ketë një parametër tekstual në body për emrin e klientit. Kodi pret template name sipas WA_BIRTHDAY_TEMPLATE dhe gjuhën e konfiguruar.
+4. Aktivizo pëlqimin e klientit në profilin e tij. Mesazhet dërgohen vetëm te klientët me opt-in.
+5. Në cPanel → Cron Jobs cakto ekzekutim ditor të birthday_cron.php me PHP CLI, p.sh. php /home/CPANELUSER/public_html/birthday_cron.php. Zëvendëso CPANELUSER me emrin real të llogarisë.
+6. Testo me numrin tënd para aktivizimit. Dështimet ruhen në birthday_log; kontrollo përgjigjet e Meta-s.
+
+## Kufizime të rëndësishme / punë para përdorimit real
+- Nuk është testuar në hostimin real të klientit; nuk mund të garantohet instalimi pa parë versionin/konfigurimin e PHP dhe MySQL.
+- Moduli i punëtorëve aktualisht regjistron llogaritë, por autentikimi dhe autorizimi sipas roleve nuk është lidhur me hyrjen. Mos ua jep punëtorëve qasje në panel deri në implementimin e roleve.
+- Blacklist është sinjal për kontroll manual; nuk bllokon rezervimin e administratorit dhe nuk duhet të përdoret si vendim automatik pa verifikim të drejtë e dokumentim.
+- Nuk ka ende regjistër të plotë të dokumenteve të identitetit, depozitave, kthimeve, dëmeve të lidhura me kontratë, vonesave, njoftimeve WhatsApp të rezervimit, apo raporteve kontabël të certifikuara.
+- Kontrolli i disponueshmërisë është kontroll fillestar në aplikacion; për përdorim me shumë staf/konkurrencë kërkohet transaksion/locking në DB dhe testim.
+- Kontrata është model bazë. Duhet shqyrtuar nga juristi dhe plotësuar me kushtet e biznesit, sigurimin, depozitën, kilometrat, dëmet, shoferët shtesë dhe udhëtimet jashtë vendit.
+- Backup-i SQL përmban të dhëna personale; ruaje lokalisht në mënyrë të sigurt dhe mos e lër publikisht të shpërndarë. Faqja e backup-it kërkon sesion administratori.
+- Për siguri shtesë aktivizo MFA në cPanel, fjalëkalime unike, HTTPS, backup të hostit dhe kufizim hyrjesh. Mos dërgo fjalëkalime ose tokenë në chat/GitHub.
 
 ## Të dhënat e biznesit
-- RENT A CAR ALBERTI SH.P.K.
-- Xerxe – Rahovec, Kosovë
+- RENT A CAR ALBERTI SH.P.K. · Xerxe – Rahovec, Kosovë
 - Nr. biznesit: 810132225
 - 044 548 111 / 049 424 111 / 043 543 145
 - WhatsApp Business: +383 49 424 111
-- Monedha: EUR
-
-## Ende nuk është implementuar
-Ky është versioni fillestar funksional, jo sistem i plotë i verifikuar në hostimin real. Nuk përfshin ende profile të veçanta punëtorësh, regjistër të veçantë klientësh, blacklist, kontroll automatik të përplasjeve të datave/disponueshmërisë, mirëmbajtje/dëme, raporte të avancuara, backup automatik, dërgim WhatsApp API ose urime automatike për ditëlindje. WhatsApp API kërkon konfigurim të llogarisë Meta, Phone Number ID, token të ruajtur në server, modele mesazhesh të aprovuara, pëlqim të klientit dhe cron job. Mos vendos tokenë apo fjalëkalime në GitHub.
-
-## Para përdorimit real
-Testo në staging me të dhëna prove. Shto SSL, kufizim hyrjesh administratori, backup të databazës dhe verifikim ligjor të kontratës. Mos e përdor dokumentin si kontratë përfundimtare pa kontroll juridik dhe plotësim të kushteve specifike (depozitë, kilometra, sigurim, dëme, shoferë shtesë, kufij udhëtimi).
