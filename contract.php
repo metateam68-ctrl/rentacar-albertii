@@ -27,6 +27,12 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS booking_details (
 $priceColumn=$pdo->query("SHOW COLUMNS FROM booking_details LIKE 'agreed_daily_price'")->fetch();
 if(!$priceColumn)$pdo->exec("ALTER TABLE booking_details ADD COLUMN agreed_daily_price DECIMAL(10,2) NULL");
 $dq=$pdo->prepare('SELECT * FROM booking_details WHERE booking_id=?');$dq->execute([$id]);$d=$dq->fetch()?:[];
+$inspection=[];$inspectionTable=$pdo->query("SHOW TABLES LIKE 'rental_inspections'")->fetchColumn();
+if($inspectionTable){$iq=$pdo->prepare('SELECT * FROM rental_inspections WHERE booking_id=?');$iq->execute([$id]);$inspection=$iq->fetch()?:[];}
+function damageLabels(array $row,string $side):array{$raw=json_decode((string)($row[$side.'_damage_map']??'[]'),true);return is_array($raw)?$raw:[];}
+$pickupMarks=damageLabels($inspection,'pickup');$returnMarks=damageLabels($inspection,'return');
+$viewNames=['lart'=>'Nga lart','para'=>'Përpara','prapa'=>'Prapa','majtas'=>'Ana majtas','djathtas'=>'Ana djathtas'];
+
 $eq=$pdo->prepare('SELECT name_snapshot,pricing_type,unit_price,quantity,line_total FROM booking_extras WHERE booking_id=? ORDER BY id');$eq->execute([$id]);$selectedExtras=$eq->fetchAll();$selectedExtrasTotal=array_sum(array_map(fn($x)=>(float)$x['line_total'],$selectedExtras));
 $cq=$pdo->prepare('SELECT * FROM customers WHERE phone=? ORDER BY id DESC LIMIT 1');$cq->execute([$b['phone']]);$customer=$cq->fetch()?:[];
 $fields=['birth_date','birth_place','personal_id','nationality','address','licence_no','licence_category','licence_expiry','emergency_contact','extra_driver','extra_driver_licence','extra_driver_expiry','vehicle_year','vin','vehicle_color','vehicle_fuel','vehicle_transmission','registration_expiry','green_card','equipment','cross_border','allowed_countries','km_limit','pickup_time','return_time','pickup_location','return_location','pickup_km','return_km','pickup_fuel','return_fuel','agreed_daily_price','extras','paid','payment_method','deposit','deposit_method','excess','notes','damage_check','representative'];
@@ -93,7 +99,15 @@ foreach($groups as $heading=>$items){echo '<h3>'.h($heading).'</h3><div class="f
 <tr><td>Data dhe ora</td><td><?=h(date('d.m.Y',strtotime($b['start_date'])))?> · <?=val($d,'pickup_time')?></td><td><?=h(date('d.m.Y',strtotime($b['end_date'])))?> · <?=val($d,'return_time')?></td></tr>
 <tr><td>Vendi</td><td><?=val($d,'pickup_location')?></td><td><?=val($d,'return_location')?></td></tr>
 <tr><td>Kilometrat</td><td><?=val($d,'pickup_km')?> km</td><td><?=val($d,'return_km')?> km</td></tr>
-<tr><td>Derivati</td><td><?=val($d,'pickup_fuel')?></td><td><?=val($d,'return_fuel')?></td></tr></table>
+<tr><td>Derivati</td><td><?=val($inspection,'pickup_fuel',val($d,'pickup_fuel'))?></td><td><?=val($inspection,'return_fuel',val($d,'return_fuel'))?></td></tr></table>
+<?php if($pickupMarks||$returnMarks||!empty($inspection['pickup_checked_at'])||!empty($inspection['return_checked_at'])):?>
+<div class="section-title">4. GJENDJA VIZUALE E AUTOMJETIT DHE DËMTIMET</div>
+<div class="grid">
+<div class="box"><b>Në dorëzim</b><p>Nafta: <?=val($inspection,'pickup_fuel','—')?> · KM: <?=val($inspection,'pickup_km','—')?></p>
+<?php if($pickupMarks):?><b>Shenjat e regjistruara:</b><ul><?php foreach($pickupMarks as $m):?><li><?=h($m['kind']??'Dëmtim')?> – <?=h($viewNames[$m['view']??'']??'Pozicion tjetër')?></li><?php endforeach;?></ul><?php else:?><p class="muted">Nuk janë shënuar dëmtime në skicë.</p><?php endif;?><?=!empty($inspection['pickup_condition'])?'<p>'.nl2br(h($inspection['pickup_condition'])).'</p>':''?></div>
+<div class="box"><b>Në kthim</b><p>Nafta: <?=val($inspection,'return_fuel','—')?> · KM: <?=val($inspection,'return_km','—')?></p>
+<?php if($returnMarks):?><b>Shenjat e regjistruara:</b><ul><?php foreach($returnMarks as $m):?><li><?=h($m['kind']??'Dëmtim')?> – <?=h($viewNames[$m['view']??'']??'Pozicion tjetër')?></li><?php endforeach;?></ul><?php else:?><p class="muted">Nuk janë shënuar dëmtime në skicë.</p><?php endif;?><?=!empty($inspection['return_condition'])?'<p>'.nl2br(h($inspection['return_condition'])).'</p>':''?></div></div>
+<?php endif;?>
 <div class="section-title">4. TARIFAT, SHËRBIMET SHTESË, PAGESA DHE DEPOZITA</div>
 <?php if($selectedExtras):?><table class="table"><tr><th>Shërbimi shtesë</th><th>Çmimi</th><th>Sasia</th><th>Gjithsej</th></tr><?php foreach($selectedExtras as $sx):?><tr><td><?=h($sx['name_snapshot'])?></td><td><?=(float)$sx['unit_price']>0?money($sx['unit_price']).' €'.($sx['pricing_type']==='per_day'?' / ditë':''):'Sipas marrëveshjes'?></td><td><?=h($sx['quantity'])?></td><td><?=(float)$sx['line_total']>0?money($sx['line_total']).' €':'Konfirmohet nga stafi'?></td></tr><?php endforeach;?></table><?php endif;?>
 <div class="grid">
